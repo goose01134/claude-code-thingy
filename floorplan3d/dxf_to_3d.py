@@ -37,7 +37,7 @@ KEYWORDS = {
     "door": ("door", "porte", "tuer", "tür"),
     "window": ("window", "wind", "glaz", "fenet", "fenst"),
     "ignore": ("dim", "text", "anno", "furn", "hatch", "grid", "title", "border",
-               "center", "axis", "note", "label", "defpoints", "fixture"),
+               "center", "axis", "note", "label", "defpoints", "fixture", "leader"),
 }
 LINEWORK = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE"}
 
@@ -114,7 +114,8 @@ def flatten(items, tol):
         it["lines"] = lines
         e = it["e"]
         if it["type"] in ("ARC", "CIRCLE"):
-            it["arc"] = (e.dxf.center.x, e.dxf.center.y, e.dxf.radius)
+            c = e.ocs().to_wcs(e.dxf.center)  # mirrored blocks put arcs in a flipped OCS
+            it["arc"] = (c.x, c.y, e.dxf.radius)
         elif it["type"] == "ELLIPSE":
             c, major = e.dxf.center, e.dxf.major_axis
             it["arc"] = (c.x, c.y, math.hypot(major.x, major.y))
@@ -145,21 +146,62 @@ def face_width(face):
     return 2 * shapely.maximum_inscribed_circle(face, 1.0).length
 
 
-def find_walls(lines, log):
-    """Polygonize the linework and keep the faces that are wall-thin."""
+def extend_dangles(noded, reach):
+    """Close small gaps: push each loose line end forward until it meets another
+    line, if that happens within `reach`. Mends T-junctions where an inside wall
+    that isn't drawn left a break in the face of the wall it would have met."""
+    segs = list(getattr(noded, "geoms", [noded]))
+    ends = {}
+    for s in segs:
+        for pt in (s.coords[0], s.coords[-1]):
+            key = (round(pt[0], 1), round(pt[1], 1))
+            ends[key] = ends.get(key, 0) + 1
+    tree = shapely.STRtree(segs)
+    added = []
+    for s in segs:
+        c = list(s.coords)
+        for tip, prev in ((c[-1], c[-2]), (c[0], c[1])):
+            if ends[(round(tip[0], 1), round(tip[1], 1))] != 1:
+                continue
+            d = np.subtract(tip, prev)
+            d /= np.hypot(*d) or 1
+            ray = LineString([tip, tuple(np.add(tip, d * reach))])
+            best = None
+            for j in tree.query(ray):
+                if segs[j] is s:
+                    continue
+                hit = ray.intersection(segs[j])
+                if hit.is_empty:
+                    continue
+                dist = shapely.Point(tip).distance(hit)
+                if 0.05 < dist and (best is None or dist < best[0]):
+                    best = (dist, shapely.ops.nearest_points(shapely.Point(tip), hit)[1])
+            if best:
+                added.append(LineString([tip, best[1].coords[0]]))
+    return added
+
+
+def find_walls(lines, log, T=None):
+    """Polygonize the linework and keep the faces that are wall-thin. Without T,
+    the wall thickness is estimated from the shapes themselves."""
     noded = unary_union(shapely.set_precision(shapely.MultiLineString(lines), 0.5))
+    bridges = extend_dangles(noded, reach=130)  # about 5 inches
+    if bridges:
+        noded = unary_union([noded, *bridges])
+        log(f"closed {len(bridges)} small gaps in the linework")
     faces = [f for f in polygonize(noded) if f.area > 1]
     widths = np.array([face_width(f) for f in faces])
     areas = np.array([f.area for f in faces])
     cand = (widths >= 40) & (widths <= 500)
     if not cand.any():
         sys.exit("No wall-like shapes found. Are the walls drawn as two parallel lines?")
-    order = np.argsort(widths[cand])
-    w, a = widths[cand][order], areas[cand][order]
-    T = float(w[np.searchsorted(np.cumsum(a), a.sum() / 2)])  # area-weighted median width
-    keep = (widths >= max(40, 0.4 * T)) & (widths <= min(650, 2.4 * T))
+    if T is None:
+        order = np.argsort(widths[cand])
+        w, a = widths[cand][order], areas[cand][order]
+        T = float(w[np.searchsorted(np.cumsum(a), a.sum() / 2)])  # area-weighted median width
+    keep = (widths >= max(40, 0.55 * T)) & (widths <= min(650, 1.8 * T))
     walls = unary_union([f for f, k in zip(faces, keep) if k])
-    log(f"{keep.sum()} of {len(faces)} closed shapes read as wall")
+    log(f"{keep.sum()} of {len(faces)} closed shapes read as wall (thickness {T / 25.4:.1f} in)")
     return walls, T
 
 
@@ -220,11 +262,11 @@ def pair_openings(walls, caps, T, min_w=250, max_w=5500):
     return openings
 
 
-def classify(openings, items, k, wall_layers, T):
-    others = [it for it in items if it["layer"] not in wall_layers and layer_kind(it["layer"]) != "ignore"]
+def classify(openings, items, k, T):
+    others = [it for it in items if layer_kind(it["layer"]) != "ignore"]
     for op in openings:
         gap, w, axis = op["poly"], op["width"], op["axis"]
-        near = gap.buffer(0.5 * w)
+        near = gap.buffer(2 * T)
         hint = None
         for it in items:
             kind = layer_kind(it["layer"], it["blocks"])
@@ -288,38 +330,35 @@ def build_mesh(walls, openings, H, door_h, sill, head, floor):
     return trimesh.boolean.union(parts, engine="manifold")
 
 
-def write_outputs(out, mesh, walls, openings, meta):
-    out.mkdir(parents=True, exist_ok=True)
-    mesh.export(out / "model.stl")
-    mesh.export(out / "model.glb")
-
-    # Viewer wants Y up, centred on the footprint, in millimetres.
-    minx, miny, maxx, maxy = walls.bounds
-    cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
+def variant_data(mesh, walls, openings, floor_lines, centre, name, notes):
+    """Everything the viewer needs for one layout: Y up, centred, millimetres."""
+    cx, cy = centre
     v = mesh.vertices
     yup = np.column_stack([v[:, 0] - cx, v[:, 2], -(v[:, 1] - cy)]).astype(np.float32)
-    plan = []
-    for p in polys(walls):
-        for ring in (p.exterior, *p.interiors):
-            c = np.asarray(ring.coords)
-            plan.append([[round(x - cx, 1), round(-(y - cy), 1)] for x, y in c])
+    flip = lambda c: [[round(x - cx, 1), round(-(y - cy), 1)] for x, y in c]
+    plan = [flip(np.asarray(r.coords)) for p in polys(walls) for r in (p.exterior, *p.interiors)]
+    floor = [flip(np.asarray(ls.coords)) for ls in floor_lines]
+    minx, miny, maxx, maxy = walls.bounds
     b64 = lambda a: base64.b64encode(a.tobytes()).decode()
-    data = dict(meta, positions=b64(yup), indices=b64(mesh.faces.astype(np.uint32)), plan=plan,
-                size=[maxx - minx, maxy - miny], triangles=int(len(mesh.faces)),
-                openings=[{"type": o["type"], "width": round(o["width"], 1), "reason": o["reason"]} for o in openings])
-    (out / "model.json").write_text(json.dumps(data))
+    return {"name": name, "positions": b64(yup), "indices": b64(mesh.faces.astype(np.uint32)),
+            "plan": plan, "floor": floor, "size": [maxx - minx, maxy - miny],
+            "triangles": int(len(mesh.faces)), "notes": notes, "detection": f"detection-{slug(name)}.png",
+            "openings": [{"type": o["type"], "width": round(o["width"], 1), "reason": o["reason"]} for o in openings]}
 
 
-def write_preview(path, walls, openings, items, k):
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "model"
+
+
+def write_preview(path, walls, openings, floor_lines, title):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     colours = {"door": "#c8371e", "window": "#1f6fd1", "opening": "#e8a317"}
-    fig, ax = plt.subplots(figsize=(10, 8), dpi=110)
-    for it in items:
-        for ls in it["lines"]:
-            x, y = to_mm(ls, k).xy
-            ax.plot(x, y, color="#999", lw=0.4)
+    minx, miny, maxx, maxy = walls.bounds
+    fig, ax = plt.subplots(figsize=(8, 8 * (maxy - miny) / (maxx - minx)), dpi=110)
+    for ls in floor_lines:
+        ax.plot(*ls.xy, color="#aaa", lw=0.4)
     for p in polys(walls):
         ax.fill(*p.exterior.xy, color="#222")
         for h in p.interiors:
@@ -327,18 +366,52 @@ def write_preview(path, walls, openings, items, k):
     for i, o in enumerate(openings):
         ax.fill(*o["poly"].exterior.xy, color=colours[o["type"]])
         c = o["poly"].centroid
-        ax.annotate(f"{i + 1}", (c.x, c.y), fontsize=7, color=colours[o["type"]],
-                    xytext=(6, 6), textcoords="offset points")
+        ax.annotate(f"{i + 1}", (c.x, c.y), fontsize=8, color=colours[o["type"]], fontweight="bold",
+                    xytext=(5, 5), textcoords="offset points")
     ax.set_aspect("equal")
-    ax.set_title("black = wall   red = door   blue = window   amber = unknown opening")
+    ax.set_title(f"{title}\nblack = wall   red = door   blue = window   amber = gap read as doorway", fontsize=9)
     ax.axis("off")
     fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def build_variant(name, items, k, wall_layers, extra_lines, args):
+    notes = []
+
+    def log(msg):
+        print(msg)
+        notes.append(msg)
+
+    print(f"--- {name}")
+    wall_items = [it for it in items if it["type"] != "CIRCLE"
+                  and (it["layer"] in wall_layers if wall_layers else
+                       layer_kind(it["layer"], it["blocks"]) not in ("ignore", "door", "window"))]
+    lines = [to_mm(ls, k) for it in wall_items for ls in it["lines"]] + [to_mm(l, k) for l in extra_lines]
+    walls, T = find_walls(lines, log)
+    openings = pair_openings(walls, cap_edges(walls, T), T)
+    if openings:  # wall ends at openings give the true thickness; filter again with it
+        Tc = float(np.median([o["depth"] for o in openings]))
+        if abs(Tc - T) > 0.1 * Tc:
+            walls, T = find_walls(lines, log, T=Tc)
+            openings = pair_openings(walls, cap_edges(walls, T), T)
+    classify(openings, items, k, T)
+    depths = sorted({round(o["depth"] / 25.4 * 8) / 8 for o in openings})
+    if depths:
+        log("wall thickness at openings: " + ", ".join(f"{d:g} in" for d in depths))
+    for i, o in enumerate(openings, 1):
+        log(f"  opening {i}: {o['type']:8s} {o['width'] / 25.4:5.1f} in wide - {o['reason']}")
+    mesh = build_mesh(walls, openings, args.wall_height, args.door_height,
+                      args.window_sill, args.window_head, args.floor)
+    floor_lines = [to_mm(ls, k) for it in items if layer_kind(it["layer"]) != "ignore" for ls in it["lines"]]
+    log(f"mesh: {len(mesh.faces)} triangles, watertight={mesh.is_watertight}")
+    return walls, openings, mesh, floor_lines, notes
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dxf")
     ap.add_argument("--out", default="build")
+    ap.add_argument("--config", help="JSON settings for this drawing (wall layers, layouts, extra walls)")
     ap.add_argument("--units", choices=sorted(UNIT_NAMES), help="override the drawing units")
     ap.add_argument("--wall-height", type=length_mm, default=length_mm("7ft"))
     ap.add_argument("--door-height", type=length_mm, default=length_mm("6'6\""))
@@ -347,49 +420,50 @@ def main():
     ap.add_argument("--floor", type=length_mm, default=0.0, help="add a floor slab this thick (0 = none)")
     args = ap.parse_args()
     out = Path(args.out)
-    notes = []
+    cfg = json.loads(Path(args.config).read_text()) if args.config else {}
 
-    def log(msg):
-        print(msg)
-        notes.append(msg)
-
-    doc, items, code = read_dxf(args.dxf, args.units)
+    doc, items, code = read_dxf(args.dxf, args.units or cfg.get("units"))
     flatten(items, tol=0.05)
     if code not in MM_PER_UNIT:
         code = guess_units(items)
-        log(f"drawing units not set; guessed {[n for n, c in UNIT_NAMES.items() if c == code][0]}")
+        print(f"drawing units not set; guessed {[n for n, c in UNIT_NAMES.items() if c == code][0]}")
     k = MM_PER_UNIT[code]
-    layers = sorted({it["layer"] for it in items})
-    log(f"units: {[n for n, c in UNIT_NAMES.items() if c == code][-1]}; layers: {', '.join(layers)}")
+    print(f"units: {[n for n, c in UNIT_NAMES.items() if c == code][-1]}; "
+          f"layers: {', '.join(sorted({it['layer'] for it in items}))}")
 
-    wall_layers = [l for l in layers if layer_kind(l) == "wall"]
-    if wall_layers:
-        wall_items = [it for it in items if it["layer"] in wall_layers]
-        log(f"using wall layer(s): {', '.join(wall_layers)}")
-    else:
-        wall_items = [it for it in items if layer_kind(it["layer"], it["blocks"]) not in ("ignore", "door", "window")]
-    lines = [to_mm(ls, k) for it in wall_items for ls in it["lines"]]
-    walls, T = find_walls(lines, log)
+    base_walls = set(cfg.get("wall_layers", []))
+    floor_only = set(cfg.get("floor_only_layers", []))
+    variants = cfg.get("variants") or [{"name": Path(args.dxf).stem, "layers": []}]
+    variant_layers = {l for v in variants for l in v["layers"]}
+    extra = [LineString([e["from"], e["to"]]) for e in cfg.get("extra_wall_lines", [])]
+    if not base_walls:
+        auto = sorted({it["layer"] for it in items if layer_kind(it["layer"]) == "wall"})
+        base_walls = set(auto)
 
-    caps = cap_edges(walls, T)
-    openings = pair_openings(walls, caps, T)
-    classify(openings, items, k, set(wall_layers), T)
-    depths = sorted({round(o["depth"] / 25.4 * 8) / 8 for o in openings})
-    if depths:
-        T = float(np.median([o["depth"] for o in openings]))
-        log("wall thickness at openings: " + ", ".join(f"{d:g} in" for d in depths))
-    for i, o in enumerate(openings, 1):
-        log(f"  opening {i}: {o['type']:8s} {o['width']:7.0f} mm wide ({o['width'] / 25.4:.1f} in) - {o['reason']}")
+    out.mkdir(parents=True, exist_ok=True)
+    built, centre = [], None
+    for v in variants:
+        mine = set(v["layers"])
+        active = [it for it in items if it["layer"] not in variant_layers or it["layer"] in mine]
+        if cfg:
+            active = [it for it in active if it["layer"] in base_walls | floor_only | mine]
+        walls, openings, mesh, floor_lines, notes = build_variant(
+            v["name"], active, k, (base_walls | mine) if base_walls else set(), extra, args)
+        if centre is None:
+            minx, miny, maxx, maxy = walls.bounds
+            centre = ((minx + maxx) / 2, (miny + maxy) / 2)
+        d = out / slug(v["name"])
+        d.mkdir(exist_ok=True)
+        mesh.export(d / "model.stl")
+        mesh.export(d / "model.glb")
+        write_preview(out / f"detection-{slug(v['name'])}.png", walls, openings, floor_lines, v["name"])
+        built.append(variant_data(mesh, walls, openings, floor_lines, centre, v["name"], notes))
 
-    mesh = build_mesh(walls, openings, args.wall_height, args.door_height,
-                      args.window_sill, args.window_head, args.floor)
-    meta = {"source": Path(args.dxf).name, "wallHeight": args.wall_height, "doorHeight": args.door_height,
-            "windowSill": args.window_sill, "windowHead": args.window_head, "wallThickness": T,
-            "floor": args.floor, "notes": notes}
-    write_outputs(out, mesh, walls, openings, meta)
-    write_preview(out / "detection.png", walls, openings, items, k)
-    print(f"mesh: {len(mesh.faces)} triangles, watertight={mesh.is_watertight}, "
-          f"size {mesh.extents.round(0).tolist()} mm -> {out}/")
+    data = {"source": Path(args.dxf).name, "wallHeight": args.wall_height, "doorHeight": args.door_height,
+            "windowSill": args.window_sill, "windowHead": args.window_head, "floor": args.floor,
+            "variantLabel": cfg.get("variant_label", "Layout"), "variants": built}
+    (out / "model.json").write_text(json.dumps(data))
+    print(f"wrote {len(built)} layout(s) to {out}/")
 
 
 if __name__ == "__main__":

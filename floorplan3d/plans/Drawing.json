@@ -1,0 +1,19 @@
+{
+  "units": "in",
+  "wall_layers": ["0", "Divide", "Closet", "Doors", "Windows"],
+  "floor_only_layers": ["Bed", "Kitchen", "Appliances bay"],
+  "variant_label": "Washroom layout",
+  "variants": [
+    {"name": "Washroom2", "layers": ["Washroom2"]},
+    {"name": "Washroom 3", "layers": ["Washroom 3"]},
+    {"name": "Washroom", "layers": ["Washroom"]},
+    {"name": "Washroom 4", "layers": ["Washroom 4"]},
+    {"name": "Washroom 5", "layers": ["Washroom 5"]}
+  ],
+  "extra_wall_lines": [
+    {
+      "from": [0, -263], "to": [169, -263],
+      "why": "Wall between the stairs/furnace bay and the lower bedroom is drawn as one line at y=-260. The bedroom door leaf rests at y=-263 and the wall end at x=169-172 runs -260 to -263, so this adds the second face to make it a 3 in wall."
+    }
+  ]
+}

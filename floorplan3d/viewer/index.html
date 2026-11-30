@@ -48,6 +48,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:36px;padding:0 10px;font-size:13px}
 .chips button span{color:var(--muted);margin-left:4px}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.var button{min-height:40px;font-size:14px}
 .flip{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}
 .flip input{width:20px;height:20px;accent-color:var(--cut);margin:0}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);border-top:1px solid var(--rule)}
@@ -83,6 +85,10 @@ h1{font-size:28px}
     <div id="err" hidden></div>
   </div>
   <aside>
+    <div id="varWrap" hidden>
+      <p class="lbl" id="varLbl">Layout</p>
+      <div class="chips var" id="vars"></div>
+    </div>
     <div>
       <p class="lbl">Cut direction</p>
       <div class="seg" id="axis">
@@ -133,7 +139,7 @@ const AX = {
   z: { name: 'from the front edge', flip: 'Show the front part instead', minus: 'toward the front', plus: 'toward the back' }
 };
 const TYPE = { door: ['Door', '--cut'], window: ['Window', '--ink'], opening: ['Gap (read as doorway)', '--muted'] };
-let M, renderer, scene, camera, controls, bounds, plane, grid, quad, frame, hemi;
+let M, V, renderer, scene, camera, controls, bounds, plane, grid, quad, frame, hemi, meshes = [];
 const mats = {};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -203,6 +209,7 @@ function colours() {
   mats.cap.color.set(css('--cut'));
   mats.edge.color.set(css('--ink'));
   mats.plan.color.set(css('--muted'));
+  mats.floor.color.set(css('--muted'));
   mats.frame.color.set(css('--cut'));
   mats.quad.color.set(css('--cut'));
   grid.material.color.set(css('--grid'));
@@ -233,24 +240,15 @@ function build() {
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.5;
 
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(M.positions)), 3));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(M.indices)), 1));
-  g.computeVertexNormals(); g.computeBoundingBox();
-  bounds = g.boundingBox;
-  plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), bounds.max.y);
+  plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
   mats.wall = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, flatShading: true, clippingPlanes: [plane], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   mats.cap = new THREE.MeshBasicMaterial({ side: THREE.BackSide, clippingPlanes: [plane] });
   mats.edge = new THREE.LineBasicMaterial({ clippingPlanes: [plane], transparent: true, opacity: 0.5 });
-  scene.add(new THREE.Mesh(g, mats.wall), new THREE.Mesh(g, mats.cap), new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), mats.edge));
-
-  const pts = [];
-  M.plan.forEach(r => { for (let i = 0; i < r.length - 1; i++) pts.push(r[i][0], 2, r[i][1], r[i + 1][0], 2, r[i + 1][1]); });
-  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   mats.plan = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.6 });
-  scene.add(new THREE.LineSegments(pg, mats.plan));
+  mats.floor = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.4 });
+  V = M.variants[0];
 
-  const n = Math.ceil((Math.max(M.size[0], M.size[1]) + 1829) / 304.8);
+  const n = Math.ceil((Math.max(V.size[0], V.size[1]) + 1829) / 304.8);
   grid = new THREE.GridHelper(n * 304.8, n);
   grid.material.vertexColors = false; grid.material.transparent = true; grid.material.opacity = 0.55;
   grid.position.y = -1; scene.add(grid);
@@ -285,20 +283,46 @@ function build() {
   })(performance.now());
 }
 
+function geomOf(v) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(v.positions)), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(v.indices)), 1));
+  g.computeVertexNormals(); g.computeBoundingBox();
+  return g;
+}
+function linesOf(rings, y) {
+  const pts = [];
+  rings.forEach(r => { for (let i = 0; i < r.length - 1; i++) pts.push(r[i][0], y, r[i][1], r[i + 1][0], y, r[i + 1][1]); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return g;
+}
+function loadVariant(i) {
+  V = M.variants[i];
+  meshes.forEach(o => { scene.remove(o); o.geometry.dispose(); });
+  const g = geomOf(V);
+  bounds = g.boundingBox;
+  meshes = [new THREE.Mesh(g, mats.wall), new THREE.Mesh(g, mats.cap), new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), mats.edge),
+    new THREE.LineSegments(linesOf(V.plan, 2), mats.plan), new THREE.LineSegments(linesOf(V.floor || [], 1), mats.floor)];
+  scene.add(...meshes);
+  document.querySelectorAll('#vars button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+  panel();
+  if (state.v[state.axis] != null) setCut(state.v[state.axis]);
+}
+
 function panel() {
   const counts = { door: 0, window: 0, opening: 0 };
-  M.openings.forEach(o => counts[o.type]++);
+  V.openings.forEach(o => counts[o.type]++);
   const sample = M.source === 'sample_plan.dxf';
-  $('#sub').innerHTML = `<b>${esc(M.source)}</b> · ${sample ? 'sample cabin, stand-in until your file arrives' : 'your LibreCAD plan'} · open top, no ceiling`;
+  $('#sub').innerHTML = `<b>${esc(M.source)}</b> · ${sample ? 'sample cabin, stand-in until your file arrives' : 'your LibreCAD plan'}${M.variants.length > 1 ? ` · ${esc(M.variantLabel)}: <b>${esc(V.name)}</b>` : ''} · open top, no ceiling`;
   const facts = [
-    ['Footprint', `${ftin(M.size[0])} × ${ftin(M.size[1])}`],
+    ['Footprint', `${ftin(V.size[0])} × ${ftin(V.size[1])}`],
     ['Wall height', `${ftin(M.wallHeight)} · ${fmt(M.wallHeight)} mm`],
     ['Doorway height', `${ftin(M.doorHeight)} · ${fmt(M.doorHeight)} mm`],
     ['Windows span', `${ftin(M.windowSill)} to ${M.windowHead >= M.wallHeight - 1 ? 'top of wall' : ftin(M.windowHead)}`],
     ['Doors', counts.door], ['Windows', counts.window]
   ];
   if (counts.opening) facts.push(['Other gaps', counts.opening]);
-  facts.push(['Triangles', fmt(M.triangles)]);
+  facts.push(['Triangles', fmt(V.triangles)]);
   $('#facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
 
   const head = Math.min(M.windowHead, M.wallHeight), seen = new Map();
@@ -306,10 +330,10 @@ function panel() {
     .forEach(([k, v]) => seen.set(Math.round(v), k));
   $('#chips').innerHTML = [...seen].sort((a, b) => a[0] - b[0]).map(([v, k]) => `<button data-v="${v}">${k}<span>${fmt(v)}</span></button>`).join('');
 
-  $('#opsSum').textContent = `Openings found (${M.openings.length})`;
+  $('#opsSum').textContent = `Openings found (${V.openings.length})`;
   $('#opsBody').innerHTML = `<table><thead><tr><th>#</th><th>Type</th><th style="text-align:right">Width</th></tr></thead><tbody>${
-    M.openings.map((o, i) => `<tr title="${esc(o.reason)}"><td>${i + 1}</td><td><span class="tag" style="background:var(${TYPE[o.type][1]})"></span>${TYPE[o.type][0]}</td><td class="n">${esc(ftin(o.width))}</td></tr>`).join('')
-  }</tbody></table><img src="detection.png" alt="Plan with walls in black, doors in red and windows in blue, numbered to match the table"><p class="note">Numbers match the plan above. Hover a row to see how it was recognised.</p>`;
+    V.openings.map((o, i) => `<tr title="${esc(o.reason)}"><td>${i + 1}</td><td><span class="tag" style="background:var(${TYPE[o.type][1]})"></span>${TYPE[o.type][0]}</td><td class="n">${esc(ftin(o.width))}</td></tr>`).join('')
+  }</tbody></table><img src="${esc(V.detection || 'detection.png')}" alt="Plan with walls in black, doors in red and windows in blue, numbered to match the table"><p class="note">Numbers match the plan above. Hover a row to see how it was recognised.</p>`;
 }
 
 function wire() {
@@ -317,6 +341,7 @@ function wire() {
   num.addEventListener('input', () => { if (num.value !== '') setCut(num.value); });
   num.addEventListener('change', () => setCut(num.value));
   document.querySelectorAll('#axis button').forEach(b => b.addEventListener('click', () => setAxis(b.dataset.a)));
+  $('#vars').addEventListener('click', e => { const b = e.target.closest('button'); if (b) loadVariant(+b.dataset.i); });
   document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => view(b.dataset.v)));
   $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCut(b.dataset.v); });
   $('#flip').addEventListener('change', e => { state.flip = e.target.checked; setCut(state.v[state.axis]); });
@@ -338,9 +363,15 @@ async function start() {
     const res = await fetch('model.json');
     if (!res.ok) throw new Error(res.status);
     M = await res.json();
+    if (!M.variants) M.variants = [Object.assign({ name: M.source }, M)];
   } catch (e) { return fail('The model file (model.json) could not be loaded.'); }
   try {
-    build(); panel(); wire();
+    if (M.variants.length > 1) {
+      $('#varWrap').hidden = false;
+      $('#varLbl').textContent = M.variantLabel || 'Layout';
+      $('#vars').innerHTML = M.variants.map((v, i) => `<button data-i="${i}" aria-pressed="${i === 0}">${esc(v.name)}</button>`).join('');
+    }
+    build(); wire(); loadVariant(0);
     state.v.y = Math.round((M.windowSill + Math.min(M.windowHead, M.wallHeight)) / 2);
     setAxis('y');
   } catch (e) { fail('Something went wrong drawing the model: ' + e.message); }
