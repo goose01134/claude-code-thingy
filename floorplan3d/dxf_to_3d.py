@@ -11,7 +11,7 @@ slice viewer, and detection.png showing what was read as wall / door / window.
 
 Example:
     python3 dxf_to_3d.py plan.dxf --out build --wall-height 7ft \
-        --door-height 6.6ft --window-sill 3ft --window-head 5ft
+        --door-height 6'6" --window-sill 5ft --window-head 7ft
 """
 import argparse
 import base64
@@ -281,7 +281,7 @@ def build_mesh(walls, openings, H, door_h, sill, head, floor):
             extrude(f, door_h, H, parts)
         elif op["type"] == "window":
             extrude(f, 0, sill, parts)
-            extrude(f, head, H, parts)
+            extrude(f, min(head, H), H, parts)  # nothing above when the window reaches the top
     if floor > 0:
         outline = unary_union([Polygon(p.exterior) for p in polys(walls)])
         extrude(outline, -floor, 0.0, parts)
@@ -341,9 +341,9 @@ def main():
     ap.add_argument("--out", default="build")
     ap.add_argument("--units", choices=sorted(UNIT_NAMES), help="override the drawing units")
     ap.add_argument("--wall-height", type=length_mm, default=length_mm("7ft"))
-    ap.add_argument("--door-height", type=length_mm, default=length_mm("6.6ft"))
-    ap.add_argument("--window-sill", type=length_mm, default=length_mm("3ft"))
-    ap.add_argument("--window-head", type=length_mm, default=length_mm("5ft"))
+    ap.add_argument("--door-height", type=length_mm, default=length_mm("6'6\""))
+    ap.add_argument("--window-sill", type=length_mm, default=length_mm("5ft"))
+    ap.add_argument("--window-head", type=length_mm, default=length_mm("7ft"))
     ap.add_argument("--floor", type=length_mm, default=0.0, help="add a floor slab this thick (0 = none)")
     args = ap.parse_args()
     out = Path(args.out)

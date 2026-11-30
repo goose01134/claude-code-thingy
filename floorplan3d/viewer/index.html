@@ -294,15 +294,17 @@ function panel() {
     ['Footprint', `${ftin(M.size[0])} × ${ftin(M.size[1])}`],
     ['Wall height', `${ftin(M.wallHeight)} · ${fmt(M.wallHeight)} mm`],
     ['Doorway height', `${ftin(M.doorHeight)} · ${fmt(M.doorHeight)} mm`],
-    ['Window opening', `${ftin(M.windowSill)} to ${ftin(M.windowHead)}`],
+    ['Windows span', `${ftin(M.windowSill)} to ${M.windowHead >= M.wallHeight - 1 ? 'top of wall' : ftin(M.windowHead)}`],
     ['Doors', counts.door], ['Windows', counts.window]
   ];
   if (counts.opening) facts.push(['Other gaps', counts.opening]);
   facts.push(['Triangles', fmt(M.triangles)]);
   $('#facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
 
-  const chips = [['Floor', 0], ['Window sill', M.windowSill], ['Mid window', (M.windowSill + M.windowHead) / 2], ['Window head', M.windowHead], ['Door head', M.doorHeight], ['Wall top', M.wallHeight]];
-  $('#chips').innerHTML = chips.map(([k, v]) => `<button data-v="${Math.round(v)}">${k}<span>${fmt(v)}</span></button>`).join('');
+  const head = Math.min(M.windowHead, M.wallHeight), seen = new Map();
+  [['Floor', 0], ['Window bottom', M.windowSill], ['Mid window', (M.windowSill + head) / 2], ['Window top', head], ['Door top', M.doorHeight], ['Wall top', M.wallHeight]]
+    .forEach(([k, v]) => seen.set(Math.round(v), k));
+  $('#chips').innerHTML = [...seen].sort((a, b) => a[0] - b[0]).map(([v, k]) => `<button data-v="${v}">${k}<span>${fmt(v)}</span></button>`).join('');
 
   $('#opsSum').textContent = `Openings found (${M.openings.length})`;
   $('#opsBody').innerHTML = `<table><thead><tr><th>#</th><th>Type</th><th style="text-align:right">Width</th></tr></thead><tbody>${
@@ -339,7 +341,7 @@ async function start() {
   } catch (e) { return fail('The model file (model.json) could not be loaded.'); }
   try {
     build(); panel(); wire();
-    state.v.y = Math.round((M.windowSill + M.windowHead) / 2);
+    state.v.y = Math.round((M.windowSill + Math.min(M.windowHead, M.wallHeight)) / 2);
     setAxis('y');
   } catch (e) { fail('Something went wrong drawing the model: ' + e.message); }
 }
