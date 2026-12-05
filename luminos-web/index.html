@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="LUMINOS Web: interactive reference prototype of the LUMINOS operating system for the Samsung Galaxy S4 (SGH-I337M).">
+<title>LUMINOS Web</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/apps.css">
+</head>
+<body>
+<div class="sim" id="sim">
+  <aside class="sim-panel" id="simPanel" aria-label="Simulator controls">
+    <div class="sim-brand"><span id="simLogo"></span><div><h1>LUMINOS Web</h1><p>Galaxy S4 · SGH-I337M · 1080 × 1920</p></div></div>
+
+    <div class="sim-group">
+      <h2>Display</h2>
+      <div class="sim-seg" data-ctl="scale"><button data-v="fit" aria-pressed="true">Fit</button><button data-v="actual" aria-pressed="false">1:1 pixels</button></div>
+    </div>
+    <div class="sim-group">
+      <h2>Frame</h2>
+      <div class="sim-seg" data-ctl="frame"><button data-v="black" aria-pressed="true">Black Mist</button><button data-v="white" aria-pressed="false">White Frost</button></div>
+    </div>
+    <div class="sim-group">
+      <h2>Simulate</h2>
+      <div class="sim-actions">
+        <button class="sim-btn" data-sim="call"><span data-ic="phone-in"></span>Incoming call</button>
+        <button class="sim-btn" data-sim="message"><span data-ic="message"></span>New message</button>
+        <button class="sim-btn" data-sim="charge" aria-pressed="false"><span data-ic="charging"></span><span data-label>Plug in charger</span></button>
+        <button class="sim-btn" data-sim="lowbat"><span data-ic="battery"></span>Set battery to 14%</button>
+      </div>
+    </div>
+    <div class="sim-group sim-group-keys">
+      <h2>Keys</h2>
+      <dl class="sim-keys">
+        <dt><kbd>Esc</kbd></dt><dd>Back key</dd>
+        <dt><kbd>H</kbd></dt><dd>Home key (hold: recents)</dd>
+        <dt><kbd>R</kbd></dt><dd>Menu key → Recent apps</dd>
+        <dt><kbd>P</kbd></dt><dd>Power (hold: power menu)</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Volume rocker</dd>
+      </dl>
+    </div>
+    <p class="sim-note">Reference prototype of LUMINOS for the Galaxy S4. Drag to scroll and swipe, as on the phone. Everything you change is kept in this browser only. <a href="design-system.html">Design system</a> · <button class="sim-reset" id="simReset" style="text-decoration:underline;font-weight:600">Reset device</button></p>
+  </aside>
+
+  <main class="stage" id="stage" data-scale="fit">
+    <div class="device-holder" id="holder">
+      <div class="phone" id="phone" data-frame="black">
+        <button class="hw-side hw-vol-up" id="kVolUp" aria-label="Volume up"></button>
+        <button class="hw-side hw-vol-down" id="kVolDown" aria-label="Volume down"></button>
+        <button class="hw-side hw-power" id="kPower" aria-label="Power key (hold for power menu)"></button>
+        <div class="phone-face">
+          <i class="led" id="led" aria-hidden="true"></i>
+          <div class="sensors" aria-hidden="true"><i></i><i></i></div>
+          <div class="ear" aria-hidden="true"></div>
+          <div class="front-cam" aria-hidden="true"></div>
+          <div class="screen" id="screen" aria-label="LUMINOS screen"></div>
+          <div class="keys">
+            <button class="hw-key" id="kMenu" aria-label="Menu key: recent apps"></button>
+            <button class="hw-home" id="kHome" aria-label="Home key (hold for recent apps)"></button>
+            <button class="hw-key" id="kBack" aria-label="Back key"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- core -->
+<script src="js/core/lum.js"></script>
+<script src="js/core/gestures.js"></script>
+<script src="js/core/icons.js"></script>
+<!-- system -->
+<script src="js/system/ui.js"></script>
+<script src="js/system/art.js"></script>
+<script src="js/system/registry.js"></script>
+<script src="js/system/services.js"></script>
+<script src="js/system/device.js"></script>
+<script src="js/system/am.js"></script>
+<!-- shell (SystemUI + Launcher) -->
+<script src="js/shell/statusbar.js"></script>
+<script src="js/shell/boot.js"></script>
+<script src="js/shell/fullscreen.js"></script>
+<script src="js/shell/navbar.js"></script>
+<script src="js/shell/lock.js"></script>
+<script src="js/shell/home.js"></script>
+<script src="js/shell/drawer.js"></script>
+<script src="js/shell/shade.js"></script>
+<script src="js/shell/recents.js"></script>
+<script src="js/shell/volume.js"></script>
+<script src="js/shell/power.js"></script>
+<!-- built-in apps -->
+<script src="js/apps/phone.js"></script>
+<script src="js/apps/messages.js"></script>
+<script src="js/apps/contacts.js"></script>
+<script src="js/apps/settings.js"></script>
+<script src="js/apps/calculator.js"></script>
+<script src="js/apps/clock.js"></script>
+<script src="js/apps/calendar.js"></script>
+<script src="js/apps/gallery.js"></script>
+<script src="js/apps/files.js"></script>
+<script src="js/apps/browser.js"></script>
+<!-- startup -->
+<script src="js/main.js"></script>
+</body>
+</html>

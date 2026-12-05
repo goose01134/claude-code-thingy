@@ -34,7 +34,7 @@
     return { isDay, p, alt, rise: toDate(rise), set: toDate(set), morning: t < noon, phase: alt > 0.3 ? "day" : alt > -0.05 ? (t < noon ? "dawn" : "dusk") : "night" };
   };
   /** Position on the horizon arc used by the wallpaper and the lock screen. */
-  L.arcPoint = (p, W = 360, horizon = 400, height = 250, inset = 34) => ({
+  L.arcPoint = (p, W = 360, horizon = 400, height = 192, inset = 34) => ({
     x: inset + p * (W - inset * 2),
     y: horizon - Math.sin(p * Math.PI) * height,
   });
