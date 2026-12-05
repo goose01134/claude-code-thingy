@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUMINOS Design System</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+/* VOICE  reference manual: calm, exact, every token visible
+   IDEA   the printed brand book that ships with a device
+   PICTURE the Horizon wallpaper at the current hour beside the mark
+   COLOUR page follows the viewer theme; specimens show Day and Night side by side
+   TYPE   Sora + Manrope, the system's own faces
+   LAYOUT hero band, then sections in a 1240px column; specimens in two columns, stacked under 760px */
+body { overflow: auto; }
+.ds { max-width: 1240px; margin: 0 auto; padding: 0 max(4vw, 16px) 64px; }
+.ds-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 40px; align-items: center; padding: 48px 0 32px; }
+.ds-hero h1 { font: 600 clamp(34px, 5vw, 52px)/1.05 var(--font-display); letter-spacing: -.03em; margin: 18px 0 14px; text-wrap: balance; }
+.ds-hero p { font-size: 17px; line-height: 1.55; color: var(--page-ink-2); max-width: 56ch; margin: 0 0 20px; }
+.ds-hero .lockup { display: flex; align-items: center; gap: 14px; color: var(--page-ink); }
+.ds-hero .lockup b { font: 600 22px/1 var(--font-display); letter-spacing: .24em; }
+.ds-hero .links { display: flex; gap: 10px; flex-wrap: wrap; }
+.ds-hero .links a { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+.ds-hero .links a.primary { background: var(--flare); color: #fff; }
+.ds-hero .links a.ghost { box-shadow: inset 0 0 0 1.5px var(--page-line); color: var(--page-ink); }
+.hero-art { position: relative; aspect-ratio: 9 / 12; max-height: 520px; border-radius: 28px; overflow: hidden; background-size: cover; background-position: center; box-shadow: 0 30px 60px -30px rgba(0,0,0,.5); }
+.hero-art .cap { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; font: 600 13px/1.4 var(--font-text); text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.hero-art .cap b { display: block; font: 300 44px/1 var(--font-display); letter-spacing: -.03em; }
+section.ds-sec { padding: 36px 0 8px; border-top: 1px solid var(--page-line); }
+.ds-sec h2 { font: 600 28px/1.1 var(--font-display); letter-spacing: -.02em; margin: 0 0 6px; }
+.ds-sec > p { color: var(--page-ink-2); margin: 0 0 22px; max-width: 70ch; font-size: 16px; }
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.principles div { padding: 18px; border-radius: 18px; background: var(--page-panel); border: 1px solid var(--page-line); }
+.principles b { font: 600 17px/1.25 var(--font-display); display: block; margin-bottom: 6px; }
+.principles span { color: var(--page-ink-2); font-size: 14.5px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.sw { border-radius: 16px; overflow: hidden; border: 1px solid var(--page-line); background: var(--page-panel); }
+.sw i { display: block; height: 72px; }
+.sw > div { padding: 8px 12px 10px; font-size: 12.5px; }
+.sw b { display: block; font-size: 13.5px; }
+.sw code { color: var(--page-ink-2); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.spec { border-radius: 22px; padding: 20px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.spec > h3 { margin: 0 0 14px; font: 700 13px/1 var(--font-text); color: var(--ink-2); }
+.surf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.surf span { height: 56px; border-radius: 12px; display: flex; align-items: flex-end; padding: 6px 8px; font: 700 11px/1.2 var(--font-text); border: 1px solid var(--line); }
+.type-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--page-line); }
+.type-row code { font-size: 12.5px; color: var(--page-ink-2); }
+.scale { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.scale div { text-align: center; font-size: 12px; color: var(--page-ink-2); }
+.scale i { display: block; background: var(--flare); border-radius: 3px; margin: 0 auto 6px; }
+.radii { display: flex; flex-wrap: wrap; gap: 14px; }
+.radii div { width: 86px; height: 86px; border: 2px solid var(--flare); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.curves { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.curve { padding: 14px 16px; border-radius: 16px; background: var(--page-panel); border: 1px solid var(--page-line); }
+.curve .track { height: 30px; position: relative; margin: 10px 0 6px; border-bottom: 1px dashed var(--page-line); }
+.curve .dot { position: absolute; left: 0; top: 7px; width: 16px; height: 16px; border-radius: 50%; background: var(--flare); }
+.curve code { font-size: 12px; color: var(--page-ink-2); }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.icons div { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px 10px; border-radius: 14px; background: var(--page-panel); border: 1px solid var(--page-line); font-size: 11px; color: var(--page-ink-2); text-align: center; overflow-wrap: anywhere; }
+.icons svg { color: var(--page-ink); }
+.tiles { display: flex; flex-wrap: wrap; gap: 22px 18px; padding: 24px; border-radius: 22px; background-size: cover; background-position: center; }
+.tiles figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; width: 70px; color: #fff; font: 600 11.5px/1.2 var(--font-text); text-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.comp { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.lum-preview .group { margin: 0 0 14px; }
+.lum-preview .tabbar { border-radius: 16px; margin-bottom: 14px; }
+.dialog.static { position: relative; left: 0; top: 0; translate: none; width: 100%; box-shadow: none; border: 1px solid var(--line); }
+.toast.static { position: relative; left: 0; bottom: 0; translate: none; display: inline-flex; margin-top: 4px; }
+.walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.walls figure { margin: 0; }
+.walls i { display: block; aspect-ratio: 9/16; border-radius: 18px; background-size: cover; background-position: center; border: 1px solid var(--page-line); }
+.walls figcaption { font-weight: 700; margin-top: 8px; font-size: 13.5px; }
+.walls figcaption span { color: var(--page-ink-2); font-weight: 500; }
+@media (max-width: 760px) {
+  .ds-hero, .pair { grid-template-columns: minmax(0, 1fr); }
+  .hero-art { max-height: 360px; aspect-ratio: 4/3; }
+  .type-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .surf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .curve .dot { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="ds">
+  <header class="ds-hero">
+    <div>
+      <div class="lockup" id="lockup"><b>LUMINOS</b></div>
+      <h1>The Lumen design language</h1>
+      <p>LUMINOS is lit by the day. Its wallpaper, theme and lock screen follow the sun's real arc, and every part of the system is built from the tokens and components on this page. Values are in dp, so they copy straight into Android resources for the Galaxy S4 (xxhdpi, 1 dp = 3 px).</p>
+      <div class="links"><a class="primary" href="index.html">Open LUMINOS Web</a><a class="ghost" href="#components">Components</a></div>
+    </div>
+    <div class="hero-art" id="heroArt"><div class="cap"><b id="heroTime"></b><span id="heroPhase"></span></div></div>
+  </header>
+
+  <section class="ds-sec">
+    <h2>Principles</h2>
+    <p>Four rules decide every screen.</p>
+    <div class="principles">
+      <div><b>Lit by the day</b><span>The Horizon wallpaper and Auto theme follow sunrise and sunset. Night is the same idea after dark, not an inverted copy.</span></div>
+      <div><b>One light per screen</b><span>Surfaces stay calm; the accent marks the single most important thing: the active tab, the primary action, the level of a slider.</span></div>
+      <div><b>Gestures first, buttons always</b><span>Everything you can swipe can also be pressed: the shade has a close handle, notifications have a clear button, recents has Clear all.</span></div>
+      <div><b>Light on the hardware</b><span>Two variable fonts (58 KB), vector icons, procedural wallpapers, and night surfaces that keep AMOLED pixels dark.</span></div>
+    </div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Colour</h2>
+    <p>The spectrum gives each app its identity. Flare is the system accent; the user can switch to Cobalt, Lagoon, Rose or Sun in Settings.</p>
+    <div class="swatches" id="swatches"></div>
+    <div class="pair" style="margin-top:16px">
+      <div class="spec lum-day"><h3>Day surfaces</h3><div class="surf" data-surf></div></div>
+      <div class="spec lum-night"><h3>Night surfaces</h3><div class="surf" data-surf></div></div>
+    </div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Typography</h2>
+    <p>Sora carries numbers and titles; Manrope carries everything you read. Sizes follow the user's font-size setting.</p>
+    <div id="typeRows"></div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Space and shape</h2>
+    <p>A 4 dp grid. Corners grow with the size of the surface; app tiles use a 30% radius with a light arc across the top.</p>
+    <div class="scale" id="spaceScale"></div>
+    <div class="radii" id="radii" style="margin-top:20px"></div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Motion</h2>
+    <p>Things enter fast and settle softly, and leave quickly. Apps open with a circular reveal from their icon (Android: <code>ViewAnimationUtils.createCircularReveal</code>). Press a curve to play it.</p>
+    <div class="curves" id="curves"></div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Icons</h2>
+    <p id="iconCount">Drawn on a 24 dp grid with a 1.8 dp round stroke. The home key is the LUMINOS mark.</p>
+    <div class="icons" id="icons"></div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>App tiles</h2>
+    <p>Each built-in app owns one hue. Clock and Calendar tiles are live.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="ds-sec" id="components">
+    <h2>Components</h2>
+    <p>The same builders the OS uses (<code>js/system/ui.js</code>), shown in both themes. They are live: switches toggle, sliders drag.</p>
+    <div class="pair">
+      <div class="spec lum-day lum-preview" data-comp="day"><h3>Day</h3></div>
+      <div class="spec lum-night lum-preview" data-comp="night"><h3>Night</h3></div>
+    </div>
+  </section>
+
+  <section class="ds-sec">
+    <h2>Wallpapers</h2>
+    <p>Six originals, all procedural vectors. Horizon is live and redraws as the sun moves.</p>
+    <div class="walls" id="walls"></div>
+  </section>
+</main>
+
+<script src="js/core/lum.js"></script>
+<script src="js/core/gestures.js"></script>
+<script src="js/core/icons.js"></script>
+<script src="js/system/ui.js"></script>
+<script src="js/system/art.js"></script>
+<script src="js/system/registry.js"></script>
+<script>
+{
+  const h = L.h;
+  const lockup = document.getElementById("lockup");
+  lockup.prepend(L.logo(44, { ink: "currentColor" }));
+
+  const paintHero = () => {
+    const d = new Date(), s = L.sun(d);
+    document.getElementById("heroArt").style.backgroundImage = L.svgURI(L.wallpaperSVG("horizon", d));
+    document.getElementById("heroTime").textContent = L.fmt.time(d);
+    document.getElementById("heroPhase").textContent = "Horizon right now: " + { day: "daylight", dawn: "dawn", dusk: "dusk", night: "night" }[s.phase] + " · sunrise " + L.fmt.time(s.rise) + " · sunset " + L.fmt.time(s.set);
+  };
+  paintHero(); L.on("minute", paintHero);
+
+  const spectrum = [["Flare", "--flare", "System accent"], ["Sun", "--sun", "Warnings, Gallery"], ["Cobalt", "--cobalt", "Messages"], ["Lagoon", "--lagoon", "Files"], ["Moss", "--moss", "Phone"], ["Rose", "--rose", "Contacts"], ["Orchid", "--orchid", "Browser"], ["Slate", "--slate", "Settings"], ["Graphite", "--graphite", "Clock, Calculator"]];
+  const cs = getComputedStyle(document.documentElement);
+  document.getElementById("swatches").append(...spectrum.map(([n, v, use]) => h("div.sw", h("i", { style: { background: `var(${v})` } }), h("div", h("b", n), h("code", cs.getPropertyValue(v).trim()), h("div", { style: "color:var(--page-ink-2)" }, use)))));
+  document.querySelectorAll("[data-surf]").forEach((el) => {
+    el.append(...[["bg", "--bg"], ["surface", "--surface"], ["surface-2", "--surface-2"], ["raised", "--raised"], ["line", "--line"], ["ink", "--ink"], ["ink-2", "--ink-2"], ["accent", "--accent"]].map(([n, v]) =>
+      h("span", { style: { background: `var(${v})`, color: ["ink", "ink-2", "accent"].includes(n) ? "var(--bg)" : "var(--ink)" } }, n)));
+  });
+
+  const types = [["--fs-clock", "Clock · Sora 250", 'font:250 var(--fs-clock)/1 var(--font-display);letter-spacing:-.04em', "9:41"], ["--fs-display", "Display · Sora 300", 'font:300 var(--fs-display)/1 var(--font-display);letter-spacing:-.03em', "Tuesday"],
+    ["--fs-title-l", "Large title · Sora 600", 'font:600 var(--fs-title-l)/1.1 var(--font-display);letter-spacing:-.025em', "Settings"], ["--fs-title", "Title · Sora 600", 'font:600 var(--fs-title)/1.2 var(--font-display)', "Wi-Fi networks"],
+    ["--fs-head", "Heading · Manrope 700", 'font:700 var(--fs-head)/1.3 var(--font-text)', "Amara Okafor"], ["--fs-body", "Body · Manrope 500", 'font:500 var(--fs-body)/1.45 var(--font-text)', "Running late, save me a seat by the window."],
+    ["--fs-small", "Small · Manrope 600", 'font:600 var(--fs-small)/1.4 var(--font-text)', "Connected · 5 GHz"], ["--fs-label", "Label · Manrope 700", 'font:700 var(--fs-label)/1.3 var(--font-text)', "Notifications"]];
+  document.getElementById("typeRows").append(...types.map(([tok, name, css, sample]) => h("div.type-row", h("div", h("b", name), h("br"), h("code", tok + " · " + cs.getPropertyValue(tok).trim().replace(/calc\((.*) \* var\(--ts\)\)/, "$1"))), h("div", { style: css }, sample))));
+
+  document.getElementById("spaceScale").append(...[4, 8, 12, 16, 20, 24, 32, 40, 48].map((n) => h("div", h("i", { style: { width: n + "px", height: n + "px" } }), n)));
+  document.getElementById("radii").append(...[["xs", 6], ["s", 10], ["m", 16], ["l", 22], ["xl", 28], ["tile", "30%"]].map(([n, v]) => h("div", { style: { borderRadius: typeof v === "number" ? v + "px" : v } }, n + " " + v)));
+
+  const curves = [["Standard", "standard", "cubic-bezier(.2,0,0,1)", 300], ["Enter", "out", "cubic-bezier(.05,.7,.1,1)", 400], ["Exit", "in", "cubic-bezier(.3,0,.8,.15)", 240], ["Spring", "spring", "cubic-bezier(.34,1.36,.64,1)", 460]];
+  document.getElementById("curves").append(...curves.map(([n, k, cb, ms]) => {
+    const dot = h("i.dot"); let on = false;
+    const el = h("button.curve", { style: "text-align:left;width:100%", onclick: () => { on = !on; dot.style.transition = `left ${ms}ms ${cb}`; dot.style.left = on ? "calc(100% - 16px)" : "0"; } },
+      h("b", n + " · " + ms + " ms"), h("div.track", dot), h("code", cb));
+    return el;
+  }));
+
+  document.getElementById("iconCount").textContent = L.icon.names.length + " icons, drawn on a 24 dp grid with a 1.8 dp round stroke. The home key is the LUMINOS mark.";
+  document.getElementById("icons").append(...L.icon.names.map((n) => h("div", L.icon(n, 26), n)));
+
+  const tiles = document.getElementById("tiles");
+  tiles.style.backgroundImage = L.svgURI(L.wallpaperSVG("horizon"));
+  tiles.append(...L.apps.list.map((a) => h("figure", L.ui.appTile(a, 56), a.name)));
+
+  document.querySelectorAll("[data-comp]").forEach((host) => {
+    const ui = L.ui;
+    host.append(
+      h("div.comp", ui.button("Primary", { icon: "check" }), ui.button("Tonal", { variant: "tonal" }), ui.button("Text", { variant: "text" }), ui.button("Outline", { variant: "outline" })),
+      h("div.comp", ui.switchEl(true), ui.switchEl(false), ui.chip("All", true), ui.chip("Unread", false), ui.avatar("Amara Okafor"), ui.avatar("Ben Tremblay", 40)),
+      h("div.comp", ui.slider({ value: 0.62, icon: "sun", label: "Brightness" })),
+      h("div.group", ui.row({ icon: "wifi", hue: "var(--cobalt)", title: "Wi-Fi", sub: "Maplewood-5G", trail: "chevron", onClick() {} }),
+        ui.switchRow({ icon: "moon", hue: "var(--orchid)", title: "Do not disturb", get: () => false, set() {} }),
+        ui.row({ icon: "battery", hue: "var(--moss)", title: "Battery", sub: "78% · about 14 h left", trail: "chevron", onClick() {} })),
+      ui.tabs([{ id: "a", label: "Keypad", icon: "keypad" }, { id: "b", label: "Recents", icon: "history" }, { id: "c", label: "Contacts", icon: "contacts" }], () => {}, "a"),
+      h("div.search-field", { style: "margin:0 0 14px" }, L.icon("search", 20), h("input", { placeholder: "Search apps and settings", "aria-label": "Search" })),
+      h("div.dialog.static", h("h3", "Erase all data?"), h("div.dialog-body", "Contacts, messages and settings on this device will be removed."), h("div.dialog-actions", ui.button("Cancel", { variant: "text" }), ui.button("Erase", { variant: "text", cls: "danger-text" }))),
+      h("div.toast.static", h("span", "Message deleted"), ui.button("Undo", { variant: "text" }))
+    );
+  });
+
+  document.getElementById("walls").append(...L.wallpapers.map((w) => h("figure", h("i", { style: { backgroundImage: L.svgURI(w.svg(new Date())) } }), h("figcaption", w.name, " ", h("span", w.live ? "· live" : "")))));
+}
+</script>
+</body>
+</html>

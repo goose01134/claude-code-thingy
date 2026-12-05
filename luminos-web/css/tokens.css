@@ -1,0 +1,151 @@
+/* ==========================================================================
+   LUMINOS design tokens — "Lumen" design language
+   --------------------------------------------------------------------------
+   VOICE   calm, precise, warm. An OS that is lit by the day.
+   IDEA    the sun's arc. Light rises over a horizon; the system follows the
+           real time of day (dawn, day, dusk, night).
+   PICTURE the Horizon living wallpaper + the Arc (sun path) on the lock screen,
+           repeated as the boot logo, progress rings and the timer dial.
+   COLOUR  Day: white ground, ink. Night: deep sky ink. Accent: Flare.
+   TYPE    Sora (display, numerals) + Manrope (interface text).
+
+   UNITS: inside .screen, 1 CSS px == 1 Android dp (Galaxy S4 is xxhdpi,
+   density 3.0, so 1 dp == 3 physical px; 360 x 640 dp == 1080 x 1920 px).
+   Every value below can be copied 1:1 into Android dimens.xml / colors.xml.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Sora";
+  src: url("../assets/fonts/Sora-Variable.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("../assets/fonts/Manrope-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  /* ---- Spectrum: app identity hues (same in day and night) -------------- */
+  --flare:   #F04E23;   /* signature: sunrise vermilion */
+  --flare-2: #FF7A45;
+  --sun:     #FFB21E;
+  --sun-2:   #FFD15C;
+  --cobalt:  #2F5BFF;
+  --cobalt-2:#5C82FF;
+  --lagoon:  #00A3A3;
+  --lagoon-2:#2BC9BE;
+  --moss:    #3E9A3A;
+  --moss-2:  #6CC160;
+  --rose:    #E8406A;
+  --rose-2:  #FF6F8E;
+  --orchid:  #A646C9;
+  --orchid-2:#C978E6;
+  --slate:   #4B5670;
+  --slate-2: #6F7C98;
+  --graphite:#22283A;
+  --graphite-2:#3A4260;
+
+  /* ---- Typography ------------------------------------------------------- */
+  --font-display: "Sora", "Manrope", system-ui, sans-serif;
+  --font-text: "Manrope", "Sora", system-ui, sans-serif;
+  --ts: 1; /* user text scale (Settings > Display > Font size) */
+
+  --fs-clock:   calc(76px * var(--ts));  /* Sora 250  lock clock          */
+  --fs-display: calc(44px * var(--ts));  /* Sora 300  home clock, numbers */
+  --fs-title-l: calc(30px * var(--ts));  /* Sora 600  large app titles    */
+  --fs-title:   calc(20px * var(--ts));  /* Sora 600  app bar, dialogs    */
+  --fs-head:    calc(16px * var(--ts));  /* Manrope 700 list titles       */
+  --fs-body:    calc(15px * var(--ts));  /* Manrope 500 body              */
+  --fs-small:   calc(13px * var(--ts));  /* Manrope 600 secondary         */
+  --fs-label:   calc(12px * var(--ts));  /* Manrope 700 labels, chips     */
+  --fs-micro:   calc(11px * var(--ts));  /* Manrope 700 icon labels       */
+
+  /* ---- Spacing: 4 dp grid ---------------------------------------------- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px;
+  --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px;
+  --gutter: 16px;
+
+  /* ---- Shape ------------------------------------------------------------ */
+  --r-xs: 6px;
+  --r-s: 10px;
+  --r-m: 16px;
+  --r-l: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+  --r-tile: 30%;   /* app icon tile */
+
+  /* ---- System bars ------------------------------------------------------ */
+  --sb-h: 24px;    /* status bar (Android default 24dp) */
+  --nav-h: 0px;    /* 0 with hardware keys, 48px with on-screen bar */
+  --touch: 48px;   /* minimum touch target */
+
+  /* ---- Motion ----------------------------------------------------------- */
+  --anim: 1;       /* Developer options > animation scale (0 = off) */
+  --ease: cubic-bezier(.2, 0, 0, 1);          /* standard   */
+  --ease-in: cubic-bezier(.3, 0, .8, .15);    /* exit       */
+  --ease-out: cubic-bezier(.05, .7, .1, 1);   /* enter      */
+  --ease-spring: cubic-bezier(.34, 1.36, .64, 1);
+  --t-fast: calc(120ms * var(--anim));
+  --t-med: calc(240ms * var(--anim));
+  --t-slow: calc(400ms * var(--anim));
+  --t-bloom: calc(460ms * var(--anim));
+}
+
+/* ---- Day theme (default surface set) ------------------------------------ */
+.screen, .lum-day {
+  --accent: var(--flare);
+  --accent-2: var(--flare-2);
+  --on-accent: #FFFFFF;
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--bg));
+
+  --bg: #FFFFFF;
+  --surface: #F3F4F8;      /* grouped rows, cards */
+  --surface-2: #E9EBF2;    /* pressed, inputs */
+  --raised: #FFFFFF;       /* sheets, dialogs, menus */
+  --line: #DFE2EB;
+  --ink: #10131C;
+  --ink-2: #4A5064;        /* secondary text */
+  --ink-3: #8A90A3;        /* tertiary, disabled */
+  --scrim: rgba(8, 11, 22, .42);
+  --glow: rgba(255, 255, 255, .0);
+  --shade-bg: rgba(250, 251, 254, .94);
+  --shadow: 0 10px 30px rgba(14, 20, 40, .14), 0 1px 3px rgba(14, 20, 40, .10);
+  --ok: #1E9E57;
+  --warn: #D98A00;
+  --danger: #D9342B;
+  color-scheme: light;
+}
+
+/* ---- Night theme -------------------------------------------------------- */
+.screen[data-theme="night"], .lum-night {
+  --accent-2: color-mix(in srgb, var(--accent) 70%, white);
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, var(--bg));
+
+  --bg: #0B1020;
+  --surface: #141A2E;
+  --surface-2: #1E2541;
+  --raised: #182036;
+  --line: #262E4A;
+  --ink: #EEF1FA;
+  --ink-2: #A9B0C6;
+  --ink-3: #697190;
+  --scrim: rgba(2, 4, 12, .6);
+  --shade-bg: rgba(11, 16, 32, .95);
+  --shadow: 0 12px 34px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  --ok: #3FCB7E;
+  --warn: #FFB21E;
+  --danger: #FF6259;
+  color-scheme: dark;
+}
+
+.lum-night { --accent: var(--flare); --on-accent: #fff; }
+
+/* ---- Accent options (Settings > Display > Accent) ----------------------- */
+.screen[data-accent="flare"]  { --accent: var(--flare);  --on-accent: #fff; }
+.screen[data-accent="cobalt"] { --accent: var(--cobalt); --on-accent: #fff; }
+.screen[data-accent="lagoon"] { --accent: #00908F;       --on-accent: #fff; }
+.screen[data-accent="rose"]   { --accent: var(--rose);   --on-accent: #fff; }
+.screen[data-accent="sun"]    { --accent: var(--sun);    --on-accent: #10131C; }
