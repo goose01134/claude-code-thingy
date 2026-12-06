@@ -11,7 +11,8 @@
       this.right = h("div.sb-right");
       el.append(this.left, this.right);
       ["minute", "settings", "battery", "notifications", "shell", "call", "alarms", "power", "theme"].forEach((e) => L.on(e, () => this.render()));
-      L.on("tick", () => { if (L.call && L.call.active) this.render(); });
+      // Only the label changes every second; the chip element stays put so taps on it never get lost.
+      L.on("tick", () => { if (L.call && L.call.active && this.chip) this.chip.lastChild.textContent = L.call.label(); });
       // pull down from the status bar opens the shade
       L.gesture(el, {
         axis: "y",
@@ -41,7 +42,11 @@
       this.el.classList.toggle("dark", tone === "dark");
       this.el.classList.toggle("hidden", tone === "hidden");
       const L1 = [], R = [];
-      if (L.call && L.call.active) L1.push(h("span.call-chip", { role: "button", "aria-label": "Return to call" }, L.icon("phone", 12, { stroke: 2.2 }), L.call.label()));
+      if (L.call && L.call.active) {
+        if (!this.chip) this.chip = h("span.call-chip", { role: "button", tabindex: 0, "aria-label": "Return to call" }, L.icon("phone", 12, { stroke: 2.2 }), h("span"));
+        this.chip.lastChild.textContent = L.call.label();
+        L1.push(this.chip);
+      }
       else L1.push(h("span.sb-time", L.fmt.timeParts().hm));
       const seen = new Set();
       const icons = h("span.sb-notifs");
@@ -68,7 +73,8 @@
       }
       R.push(h("span.sb-pct", L.battery.pct + "%"));
       R.push(h("span", { html: L.statusGlyph.battery(L.battery.level, L.battery.charging, S.get("saver")) }));
-      L.clear(this.left).append(...L1);
+      Array.from(this.left.childNodes).forEach((n) => !L1.includes(n) && n.remove());
+      L1.forEach((n) => this.left.appendChild(n));
       L.clear(this.right).append(...R);
     },
   });

@@ -178,7 +178,7 @@
     renderList() {
       const list = L.notify.list;
       L.clear(this.list);
-      this.clearBtn.style.visibility = list.some((n) => !n.ongoing) ? "visible" : "hidden";
+      this.clearBtn.style.visibility = list.some((n) => !n.ongoing) ? "" : "hidden";
       if (!list.length) { this.list.appendChild(L.ui.empty("bell", "All caught up", "New notifications will appear here.")); return; }
       list.forEach((n) => this.list.appendChild(this.card(n, () => L.notify.cancel(n.id))));
     },

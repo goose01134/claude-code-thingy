@@ -46,7 +46,7 @@
   font: 600 13px/1 var(--font-display); letter-spacing: -.01em;
   --sb-bolt: #10131C;
 }
-#statusbar.dark { color: var(--ink); --sb-bolt: #fff; }
+#statusbar.dark { color: #10131C; --sb-bolt: #fff; } /* fixed ink: the night theme's --ink is light */
 #statusbar.hidden { opacity: 0; pointer-events: none; }
 #statusbar .sb-left, #statusbar .sb-right { display: flex; align-items: center; gap: 5px; }
 #statusbar .sb-left { flex: 1; min-width: 0; }
@@ -127,8 +127,10 @@
 #home.light-wall .glance { text-shadow: none; }
 .glance-date { font: 300 38px/1.02 var(--font-display); letter-spacing: -.035em; text-align: left; display: block; }
 .glance-date b { font-weight: 500; display: block; }
-.glance-chips { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font: 650 13px/1 var(--font-text); }
-.glance-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: inherit; opacity: .95; }
+.glance-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; font: 650 13px/1 var(--font-text); }
+/* Pill backing keeps the text legible wherever the sun or moon of the Horizon wallpaper sits. */
+.glance-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px 7px 9px; border-radius: var(--r-pill); background: rgba(8, 11, 24, .38); color: inherit; }
+#home.light-wall .glance-chip { background: rgba(255, 255, 255, .55); }
 .glance-chip .ic { width: 15px; height: 15px; opacity: .9; }
 .app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 0; }
 .home-grid { margin-top: auto; padding-bottom: 18px; }
@@ -157,7 +159,8 @@
 .w-agenda i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-right: -2px; }
 .w-world { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .w-world div { display: flex; flex-direction: column; gap: 4px; }
-.w-world b { font: 300 24px/1 var(--font-display); letter-spacing: -.03em; }
+.w-world b { font: 300 24px/1 var(--font-display); letter-spacing: -.03em; white-space: nowrap; }
+.w-world b small { font: 700 10px/1 var(--font-text); letter-spacing: 0; margin-left: 3px; opacity: .8; }
 .w-world span { font: 650 12px/1.2 var(--font-text); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
 .w-stats .arc-ring .track { stroke: rgba(255,255,255,.18); }
@@ -283,3 +286,6 @@
 .fs-surface .fs-bottom { margin-top: auto; width: 100%; }
 .slide-track { position: relative; height: 72px; border-radius: 36px; background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font: 700 13px/1 var(--font-text); color: rgba(255,255,255,.65); }
 .slide-knob { position: absolute; left: 50%; top: 6px; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%; background: #fff; color: #10131C; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.3); cursor: grab; }
+
+/* Animations off (Developer options) or Reduce motion: stop decorative loops */
+.screen.still *, .screen.still *::before, .screen.still *::after { animation: none !important; }

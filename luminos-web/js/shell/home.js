@@ -175,7 +175,7 @@
       const zones = ((L.worldClocks && L.worldClocks.list()) || []).slice(0, 3);
       p.appendChild(h("button.widget.tap", { onclick: () => L.am.launch("clock", { intent: { tab: "world" } }) },
         h("h4", L.icon("globe", 15, { stroke: 2 }), "World clocks"),
-        zones.length ? h("div.w-world", zones.map((z) => h("div", h("b", z.time), h("span", z.city)))) : h("p", { style: "margin:0;font-weight:600;opacity:.8" }, "Add cities in Clock.")));
+        zones.length ? h("div.w-world", zones.map((z) => { const [t, ap] = z.time.split(" "); return h("div", h("b", t, ap ? h("small", ap) : null), h("span", z.city)); })) : h("p", { style: "margin:0;font-weight:600;opacity:.8" }, "Add cities in Clock.")));
       // battery & storage
       const ring = L.ui.arcRing(76, 7, L.battery.level);
       ring.appendChild(h("span.ring-num", L.battery.pct + "%"));

@@ -210,7 +210,8 @@ kbd { font: 700 11.5px/1 var(--font-text); padding: 3px 6px; border-radius: 5px;
 .screen.layout-bounds * { outline: 1px solid rgba(255, 60, 160, .55); }
 
 /* ---- Frameless mode (narrow viewports, e.g. viewing on a real phone) ---- */
-.sim[data-frameless] { grid-template-columns: 1fr; }
+.sim[data-frameless] { grid-template-columns: 1fr; background: #000; }
+.sim[data-frameless] .stage { background: #000; padding: 0; }
 .sim[data-frameless] .sim-panel { display: none; }
 .sim[data-frameless] .phone { width: 360px; height: 640px; padding: 0; border-radius: 0; background: #000; box-shadow: none; }
 .sim[data-frameless] .phone-face { inset: 0; border-radius: 0; }

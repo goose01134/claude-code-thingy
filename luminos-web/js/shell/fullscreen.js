@@ -27,6 +27,9 @@
         L.emit("shell");
       };
     },
+    onBack() { const top = stack[stack.length - 1]; if (top && top.opts.onBack) top.opts.onBack(); },
+    /** Returns true when Home may proceed (the surface minimised itself). */
+    onHome() { const top = stack[stack.length - 1]; if (!top) return true; if (top.opts.onHome) { top.opts.onHome(); return true; } return false; },
     onPowerKey() { const top = stack[stack.length - 1]; return !!(top && top.opts.onPowerKey && top.opts.onPowerKey() !== false); },
     onVolumeKey() { const top = stack[stack.length - 1]; return !!(top && top.opts.onVolumeKey && top.opts.onVolumeKey() !== false); },
   };

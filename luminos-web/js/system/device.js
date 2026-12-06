@@ -136,14 +136,18 @@
       repeat($("kVolDown"), -1);
 
       // Keyboard shortcuts (ignored while typing in a field)
-      let pDown = 0;
+      let pDown = 0, hDown = false;
       window.addEventListener("keydown", (e) => {
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === "Escape") { e.preventDefault(); if (typing) e.target.blur(); this.pressBack(); return; }
         if (typing) return;
         const k = e.key.toLowerCase();
-        if (k === "h" || e.key === "Home") { e.preventDefault(); this.pressHome(false); }
+        if (k === "h" || e.key === "Home") {
+          // Like the physical key: a short press goes Home on release, holding opens Recents.
+          e.preventDefault();
+          if (!e.repeat) { hDown = true; this._hTimer = setTimeout(() => { hDown = false; this.pressHome(true); }, 550); }
+        }
         else if (k === "r" || k === "m") { e.preventDefault(); this.pressMenu(); }
         else if (e.key === "Backspace" && !e.target.closest(".lslider,.wheel")) { e.preventDefault(); this.pressBack(); }
         else if (e.key === "+" || e.key === "=" || e.key === "]") { e.preventDefault(); this.pressVolume(1); }
@@ -152,6 +156,7 @@
       });
       window.addEventListener("keyup", (e) => {
         if (e.key.toLowerCase() === "p" && pDown) { clearTimeout(this._pTimer); pDown = 0; this.pressPower(false); }
+        if ((e.key.toLowerCase() === "h" || e.key === "Home") && hDown) { clearTimeout(this._hTimer); hDown = false; this.pressHome(false); }
       });
     },
     lightKeys() {
@@ -239,6 +244,7 @@
         sc.dataset.accent = S.get("accent");
         sc.style.setProperty("--ts", S.get("textScale"));
         sc.style.setProperty("--anim", L.animScale());
+        sc.classList.toggle("still", L.animScale() === 0);
         sc.classList.toggle("show-touches", !!S.get("showTouches"));
         sc.classList.toggle("layout-bounds", !!S.get("layoutBounds"));
         if (changed) L.emit("theme", theme);
@@ -297,6 +303,7 @@
     },
     goHome() {
       const s = L.shell;
+      if (s.fullscreen.active() && !s.fullscreen.onHome()) return;
       if (s.lock.isLocked()) return;
       const hadOverlay = (s.shade && s.shade.isOpen()) || (s.power && s.power.isOpen());
       s.power.close(); s.volume.close(); s.shade.close();
@@ -320,7 +327,7 @@
       if (s.volume.isOpen()) { s.volume.close(); return true; }
       if (L.backStack.pop((host) => document.getElementById("overlays").contains(host))) return true;
       if (s.shade.isOpen()) { s.shade.close(); return true; }
-      if (s.fullscreen && s.fullscreen.active()) return true;
+      if (s.fullscreen && s.fullscreen.active()) { s.fullscreen.onBack(); return true; }
       if (s.lock.isLocked()) { s.lock.back && s.lock.back(); return true; }
       if (s.recents.isOpen()) { s.recents.close(true); return true; }
       if (s.drawer.isOpen()) { if (!s.drawer.back()) s.drawer.close(); return true; }

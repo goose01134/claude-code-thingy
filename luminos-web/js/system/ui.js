@@ -364,6 +364,8 @@
     }, { passive: true });
     el.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); el.set(cur + 1, true); } if (e.key === "ArrowUp") { e.preventDefault(); el.set(cur - 1, true); } });
     requestAnimationFrame(() => el.set(index));
+    // A wheel built while hidden (display:none) can't scroll; snap it once it gets a size.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (el.clientHeight && Math.abs(el.scrollTop - cur * 48) > 1) el.scrollTop = cur * 48; }).observe(el);
     mark();
     return el;
   };

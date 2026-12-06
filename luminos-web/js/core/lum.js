@@ -238,11 +238,14 @@
       if (withCs) out += "." + L.pad(cs);
       return (neg ? "-" : "") + out;
     },
+    /** Decimal units, as phones label storage (16 GB = 16 000 000 000 bytes). */
     bytes(n) {
-      if (n < 1024) return n + " B";
-      if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
-      if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
-      return (n / 1073741824).toFixed(2) + " GB";
+      const f = (v, d) => v.toFixed(d).replace(/\.0+$/, "");
+      n = Math.max(0, Math.round(n));
+      if (n < 1e3) return n + " B";
+      if (n < 1e6) return f(n / 1e3, n < 1e4 ? 1 : 0) + " KB";
+      if (n < 1e9) return f(n / 1e6, n < 1e8 ? 1 : 0) + " MB";
+      return f(n / 1e9, n < 1e11 ? 1 : 0) + " GB";
     },
     phone(num) {
       const d = String(num).replace(/\D/g, "");
@@ -291,6 +294,9 @@
     unlock: { len: 0.3, play: (c, t, g) => { note(c, N(76), t, 0.05, { gain: g * 0.5 }); note(c, N(83), t + 0.06, 0.08, { gain: g * 0.5 }); } },
     lock: { len: 0.3, play: (c, t, g) => { note(c, N(83), t, 0.05, { gain: g * 0.5 }); note(c, N(76), t + 0.06, 0.08, { gain: g * 0.5 }); } },
     charge: { len: 0.5, play: (c, t, g) => [72, 79, 84].forEach((n, i) => note(c, N(n), t + i * 0.08, 0.1, { gain: g * 0.6 })) },
+    send: { len: 0.25, play: (c, t, g) => { note(c, N(79), t, 0.04, { gain: g * 0.45 }); note(c, N(91), t + 0.05, 0.06, { gain: g * 0.4 }); } },
+    pop: { len: 0.2, play: (c, t, g) => note(c, N(86), t, 0.05, { gain: g * 0.5, type: "triangle" }) },
+    trash: { len: 0.3, play: (c, t, g) => { note(c, N(67), t, 0.05, { gain: g * 0.4 }); note(c, N(60), t + 0.06, 0.08, { gain: g * 0.35 }); } },
     boot: { len: 2, play: (c, t, g) => [60, 67, 72, 76].forEach((n, i) => note(c, N(n), t + i * 0.28, 0.9, { gain: g * 0.35, attack: 0.08, release: 0.9 })) },
   };
   const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], "*": [941, 1209], 0: [941, 1336], "#": [941, 1477] };

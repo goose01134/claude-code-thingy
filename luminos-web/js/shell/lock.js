@@ -161,7 +161,7 @@
     render() {
       const d = new Date();
       const tp = L.fmt.timeParts(d);
-      L.clear(this.timeEl).append(tp.hm, tp.ampm ? h("small", tp.ampm) : null);
+      L.append(L.clear(this.timeEl), [tp.hm, tp.ampm ? h("small", tp.ampm) : null]);
       this.dateEl.textContent = L.fmt.date(d);
       const next = L.alarms && L.alarms.next();
       L.clear(this.alarmEl);
