@@ -40,10 +40,10 @@ Each decision records *what* and *why*, so we can revisit it honestly.
 | D4 | 2026-12-19 | Every Intent carries `simulated` + `source` | Honesty rule #1 | Proposed |
 | D5 | 2026-12-19 | Text interface first; desktop UI tech decided at v0.2/v0.5 | Interface is most likely to change; core must not depend on it | Proposed |
 | D6 | 2026-12-19 | 5-command vocabulary | Matches what real BCIs can reliably provide | Proposed |
-| D7 | 2026-12-20 | This repository is NeuroOS's home; unrelated APK removed | A dedicated `neuroos` repository wasn't created; we can still move later with full history | Accepted |
-| D8 | 2026-12-20 | "Flat" layout: the program in `neuroos/`, tests in `tests/` | Simplest layout: runs with `python -m neuroos` with no install step (also on iPhone via a-Shell) | Accepted |
-| D9 | 2026-12-20 | Version number written in one place only (`neuroos/__init__.py`) | Two copies would eventually disagree | Accepted |
-| D10 | 2026-12-20 | Open-source licence | Must be chosen before the repository is made public; affects the business model | Open question |
+| D7 | 2026-12-19 | This repository is NeuroOS's home; unrelated APK removed | A dedicated `neuroos` repository wasn't created; we can still move later with full history | Accepted |
+| D8 | 2026-12-19 | "Flat" layout: the program in `neuroos/`, tests in `tests/` | Simplest layout: runs with `python -m neuroos` with no install step (also on iPhone via a-Shell) | Accepted |
+| D9 | 2026-12-19 | Version number written in one place only (`neuroos/__init__.py`) | Two copies would eventually disagree | Accepted |
+| D10 | 2026-12-19 | Open-source licence | Must be chosen before the repository is made public; affects the business model | Open question |
 
 ## Session log
 
@@ -53,7 +53,7 @@ Each decision records *what* and *why*, so we can revisit it honestly.
 - No code yet, on purpose: architecture first.
 - **Waiting on you:** approve the plan; choose where the code should live.
 
-### Session 2 — 2026-12-20
+### Session 2 — 2026-12-19
 - Removed the unrelated APK; moved docs to the repository root (D7).
 - **Task 1.1 done:** project skeleton, `python -m neuroos` prints a
   welcome banner that says input is SIMULATED.
