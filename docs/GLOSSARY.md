@@ -52,6 +52,15 @@ added as they come up.
   names start with `test_` and runs every function inside whose name
   starts with `test_`.
 - **assert:** "this must be true". If it's false, the test fails.
+- **Class:** a blueprint for a kind of thing, e.g. `Intent` or
+  `ScriptedDevice`. Each thing made from it has the same details and
+  abilities.
+- **Enum:** a fixed list of allowed choices, e.g. the five commands, or
+  the four honesty labels. Anything else is rejected.
+- **Error (exception):** how Python says "this is wrong, stop". We
+  deliberately raise errors for bad data, e.g. a confidence of 150%.
+- **Handler:** the code that reacts when something arrives, e.g. printing
+  each Intent.
 - **Version number (0.1.0.dev0):** major.minor.patch. `dev0` = still in
   development.
 - **SDK (software development kit):** a package from a device maker that
