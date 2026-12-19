@@ -40,7 +40,20 @@ added as they come up.
   the program works, e.g. "after SELECT on 'Water', the board should say
   'I need water'". Tests let us change things without fear.
 - **Bug:** a mistake in code.
-- **Library / package:** code someone else wrote that we can reuse.
+- **Library / package:** code someone else wrote that we can reuse. Our
+  own `neuroos/` folder is also a package: a folder of Python files that
+  belong together.
+- **Function:** a named, reusable set of instructions, like `banner()`.
+  It can give back a result ("return" it). Written with `def`.
+- **`python -m neuroos`:** "Python, run the `neuroos` package". Python then
+  runs the file `neuroos/__main__.py`.
+- **`__init__.py`:** the file that marks a folder as a Python package.
+- **pytest:** the tool we use to run automated tests. It finds files whose
+  names start with `test_` and runs every function inside whose name
+  starts with `test_`.
+- **assert:** "this must be true". If it's false, the test fails.
+- **Version number (0.1.0.dev0):** major.minor.patch. `dev0` = still in
+  development.
 - **SDK (software development kit):** a package from a device maker that
   lets programmers talk to their device.
 - **API:** the set of "buttons and dials" a piece of software offers to

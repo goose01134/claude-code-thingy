@@ -1,0 +1,5 @@
+# Files the computer generates automatically. Git should not save them.
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

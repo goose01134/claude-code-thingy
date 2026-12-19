@@ -1,0 +1,6 @@
+# Settings file for Python tools. For now it only configures pytest,
+# our testing tool. Packaging details will be added in a later version.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
