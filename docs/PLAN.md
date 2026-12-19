@@ -44,9 +44,10 @@ using an iPad with its implant. The direction of the industry is
 
 ## 2. Honesty rules (non-negotiable)
 
-1. **Every command carries a `simulated` flag and a `source`.** Simulated
-   input is always labelled as simulated — in the data, in the logs, and on
-   screen.
+1. **Every command carries an `origin` (one of the four labels below) and
+   a `source`.** Simulated input is always labelled as simulated — in the
+   data, in the logs, and on screen. Devices can't skip this: the code
+   stamps the label on automatically.
 2. **We never call simulated, synthetic, or recorded data "live brain
    signals".** We use exactly four labels: *simulated* (made-up commands),
    *synthetic* (made-up signals), *replay* (real recorded data, played
@@ -68,7 +69,7 @@ application.*
 
 | # | Feature | Why it matters |
 |---|---------|----------------|
-| 1 | **The Intent format** — one standard way to describe a command (name, confidence, source, time, simulated flag) | Everything else is built on this "common language" |
+| 1 | **The Intent format** — one standard way to describe a command (name, confidence, source, time, origin label) | Everything else is built on this "common language" |
 | 2 | **A small command vocabulary:** `NEXT`, `PREVIOUS`, `SELECT`, `BACK`, `PAUSE` | Real BCIs only produce a few reliable commands; designing for 5 now keeps us realistic |
 | 3 | **Scripted simulator** — plays a pre-written list of commands | Lets us run and test everything automatically, from the cloud |
 | 4 | **Keyboard simulator** — you type `n`, `p`, `s`, `b` to send commands | Lets a human try it (e.g. on your iPhone via a-Shell, or on any computer) |
@@ -135,7 +136,7 @@ Intent
   name:       SELECT
   confidence: 0.92                 (how sure the decoder is, 0–1)
   source:     simulated.keyboard   (who sent it)
-  simulated:  true                 (honesty flag)
+  origin:     SIMULATED            (honesty label)
   time:       12:04:31.205
 ```
 
