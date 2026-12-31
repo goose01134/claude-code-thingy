@@ -149,7 +149,7 @@ const D = Math.PI / 180;
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);
 
-export const ARM_BIND_ANGLE = 52 * D;
+export const ARM_BIND_ANGLE = 41 * D;
 
 const MASS_SHARE = [
   0.145, 0.12, 0.215, 0.07, 0.032, 0.022, 0.011, 0.032, 0.022, 0.011, 0.098, 0.05, 0.02, 0.098,
@@ -164,7 +164,7 @@ export function buildPlan(p: BuildParams): BodyPlan {
   const hipL = V(0.094 * Math.min(1.25, 0.6 + 0.4 * b), 0.93, 0);
   const kneeL = new Vector3(hipL.x * 1.02, 0.505 * s, 0);
   const ankleL = new Vector3(hipL.x * 1.04, 0.09 * s, 0);
-  const shoulderL = V(0.19 * p.shoulders * (0.75 + 0.25 * b), 1.415, 0);
+  const shoulderL = V(0.186 * p.shoulders * (0.75 + 0.25 * b), 1.398, 0);
   const armDirL = new Vector3(Math.sin(ARM_BIND_ANGLE), -Math.cos(ARM_BIND_ANGLE), 0);
   const upperArmLen = 0.275 * s;
   const foreArmLen = 0.25 * s;

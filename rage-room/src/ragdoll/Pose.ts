@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { ARM_BIND_ANGLE } from './BodyPlan.ts';
 
 /**
  * A pose is a flat list of joint parameters, so blending is a plain lerp.
@@ -38,7 +39,28 @@ export interface PoseSpec {
   legR?: Leg;
 }
 
-const REST_ARM: Arm = [0.2, -0.97, 0.06, 0, 0.28, 0.05, 0];
+/**
+ * Describes an arm by where the upper arm and the forearm point, each as
+ * [outward, up, forward] in the chest frame. The shoulder twist and elbow angle that
+ * achieve it are solved here, once, so poses can be written the way you would draw them.
+ */
+function reach(upper: V3, fore: V3, wristBend = 0, wristTwist = 0): Arm {
+  const u = new Vector3(...upper).normalize();
+  const f = new Vector3(...fore).normalize();
+  const bind = new Vector3(Math.sin(ARM_BIND_ANGLE), -Math.cos(ARM_BIND_ANGLE), 0);
+  const elbow = Math.acos(Math.min(1, Math.max(-1, u.dot(f))));
+  // Untwisted, the elbow folds toward this direction.
+  const natural = new Vector3(0, 0, 1).applyQuaternion(new Quaternion().setFromUnitVectors(bind, u));
+  const wanted = f.addScaledVector(u, -u.dot(f));
+  let twist = 0;
+  if (wanted.lengthSq() > 1e-5) {
+    wanted.normalize();
+    twist = Math.atan2(natural.clone().cross(wanted).dot(u), natural.dot(wanted));
+  }
+  return [u.x, u.y, u.z, twist, elbow, wristBend, wristTwist];
+}
+
+const REST_ARM: Arm = [0.17, -0.98, 0.05, 0, 0.28, 0.05, 0];
 const REST_LEG: Leg = [0.03, 0.02, 0.08, 0.06, 0];
 
 export function makePose(s: PoseSpec = {}): Pose {
@@ -63,66 +85,95 @@ export function blendPose(out: Pose, target: Pose, k: number, from = 0, to = POS
 export const POSES = {
   stand: makePose(),
   relaxed: makePose({ chest: [0.05, 0, 0], neck: [0.05, 0, 0] }),
-  armsCrossed: makePose({ arms: [0.12, -0.72, 0.68, -0.55, 1.85, 0.1, 0], chest: [-0.03, 0, 0] }),
-  handsOnHips: makePose({ arms: [0.72, -0.68, -0.12, -0.6, 1.5, 0.3, 0] }),
-  shrug: makePose({ arms: [0.55, -0.6, 0.55, 0.7, 1.55, -0.4, 0], neck: [-0.05, 0, 0.18] }),
-  wave: makePose({ armR: [0.82, 0.35, 0.3, 0.9, 1.7, 0, 0] }),
-  scratchHead: makePose({ armR: [0.62, 0.42, 0.62, 0.2, 2.3, 0.3, 0], neck: [0.18, 0.12, 0.14] }),
-  checkWatch: makePose({ armL: [0.2, -0.45, 0.86, -0.5, 1.55, 0, 0], neck: [0.42, 0.22, 0] }),
-  point: makePose({ armR: [0.12, -0.02, 0.99, 0, 0.08, 0, 0] }),
-  facepalm: makePose({ armR: [0.3, 0.12, 0.93, -0.35, 2.35, 0.2, 0], neck: [0.5, 0, 0] }),
-  handsUp: makePose({ arms: [0.72, 0.62, 0.3, 0.7, 0.95, 0, 0], chest: [-0.06, 0, 0] }),
-  guard: makePose({ arms: [0.32, -0.5, 0.78, -0.25, 2.05, 0, 0], spine: [0.14, 0, 0], chest: [0.1, 0, 0], neck: [0.12, 0, 0] }),
+
+  // Office life.
+  armsCrossed: makePose({
+    armL: reach([0.3, -0.9, 0.38], [-0.9, 0.22, 0.4]),
+    armR: reach([0.3, -0.9, 0.3], [-0.92, 0.02, 0.5]),
+    chest: [-0.04, 0, 0],
+  }),
+  handsOnHips: makePose({ arms: reach([0.8, -0.6, -0.3], [-0.68, -0.6, 0.42], 0.3) }),
+  shrug: makePose({ arms: reach([0.42, -0.86, 0.28], [0.72, 0.42, 0.55], -0.5), neck: [-0.05, 0, 0.2] }),
+  wave: makePose({ armR: reach([0.86, 0.12, 0.32], [0.16, 0.98, 0.12]) }),
+  scratchHead: makePose({ armR: reach([0.75, 0.42, 0.36], [-0.72, 0.68, -0.05], 0.3), neck: [0.16, 0.1, 0.16] }),
+  checkWatch: makePose({ armL: reach([0.22, -0.7, 0.62], [-0.82, 0.32, 0.4]), neck: [0.42, 0.22, 0] }),
+  point: makePose({ armR: reach([0.1, 0.02, 1], [0, 0.06, 1]) }),
+  facepalm: makePose({ armR: reach([0.25, -0.2, 0.95], [-0.42, 0.88, -0.36], 0.2), neck: [0.5, 0, 0] }),
+  talkA: makePose({ armL: reach([0.35, -0.85, 0.35], [0.2, 0.3, 0.9], -0.3), armR: reach([0.25, -0.92, 0.2], [0.1, -0.35, 0.85]) }),
+  talkB: makePose({ armR: reach([0.35, -0.85, 0.35], [0.2, 0.35, 0.9], -0.3), armL: reach([0.25, -0.92, 0.2], [0.05, -0.2, 0.9]) }),
+  shakeFist: makePose({ armR: reach([0.5, -0.3, 0.72], [0.05, 0.96, 0.24]), neck: [-0.08, 0, 0], chest: [-0.06, 0, 0] }),
+  dustOff: makePose({
+    armL: reach([0.3, -0.85, 0.42], [-0.72, 0.25, 0.42], 0.3),
+    armR: reach([0.3, -0.88, 0.36], [-0.62, 0.05, 0.6], 0.3),
+    neck: [0.4, 0, 0],
+  }),
+  cheer: makePose({ arms: reach([0.5, 0.82, 0.2], [0.16, 0.98, 0.06]), chest: [-0.1, 0, 0], neck: [-0.15, 0, 0] }),
+
+  // Fear.
+  handsUp: makePose({ arms: reach([0.78, 0.18, 0.3], [0.14, 0.97, 0.18]), chest: [-0.06, 0, 0] }),
+  beg: makePose({ arms: reach([0.18, -0.72, 0.68], [-0.38, 0.72, 0.5]), spine: [0.12, 0, 0], neck: [-0.12, 0, 0] }),
+  guard: makePose({
+    arms: reach([0.32, -0.5, 0.8], [-0.36, 0.92, 0.12]),
+    spine: [0.14, 0, 0],
+    chest: [0.1, 0, 0],
+    neck: [0.12, 0, 0],
+  }),
   cower: makePose({
-    arms: [0.3, 0.42, 0.86, 0, 2.3, 0.2, 0],
+    arms: reach([0.46, 0.36, 0.8], [-0.64, 0.7, -0.26], 0.2),
     spine: [0.42, 0, 0],
     chest: [0.35, 0, 0],
     neck: [0.45, 0, 0],
     legs: [0.7, 0.08, 0.05, 1.15, 0.3],
   }),
-  windmillA: makePose({ armL: [0.85, 0.5, 0.2, 0.2, 0.35, 0, 0], armR: [0.85, -0.45, -0.1, 0.2, 0.35, 0, 0] }),
-  windmillB: makePose({ armL: [0.85, -0.45, -0.1, 0.2, 0.35, 0, 0], armR: [0.85, 0.5, 0.2, 0.2, 0.35, 0, 0] }),
+  windmillA: makePose({
+    armL: reach([0.85, 0.5, 0.2], [0.72, 0.68, 0.3]),
+    armR: reach([0.85, -0.45, -0.1], [0.85, -0.3, 0.25]),
+  }),
+  windmillB: makePose({
+    armL: reach([0.85, -0.45, -0.1], [0.85, -0.3, 0.25]),
+    armR: reach([0.85, 0.5, 0.2], [0.72, 0.68, 0.3]),
+  }),
 
   // Falling: reach for the ground on the side we are falling toward.
   fallForward: makePose({
-    arms: [0.42, 0.05, 0.95, 0.1, 0.55, -0.6, 0],
+    arms: reach([0.42, 0.02, 0.95], [0.12, 0.3, 0.95], -0.6),
     spine: [-0.08, 0, 0],
     chest: [-0.12, 0, 0],
     neck: [-0.5, 0, 0],
     legs: [0.25, 0.1, 0, 0.55, 0.2],
   }),
   fallBack: makePose({
-    arms: [0.72, -0.62, -0.18, 0.3, 0.45, -0.5, 0],
+    arms: reach([0.66, -0.66, -0.3], [0.5, -0.82, 0.12], -0.5),
     spine: [0.4, 0, 0],
     chest: [0.3, 0, 0],
     neck: [0.65, 0, 0],
     legs: [0.95, 0.12, 0.05, 0.85, 0],
   }),
   fallLeft: makePose({
-    armL: [0.95, -0.15, 0.2, 0.1, 0.4, -0.4, 0],
-    armR: [0.4, -0.2, 0.85, 0, 1.3, 0, 0],
+    armL: reach([0.95, -0.15, 0.2], [0.85, -0.1, 0.5], -0.4),
+    armR: reach([0.4, -0.3, 0.85], [-0.5, 0.3, 0.8]),
     spine: [0.12, 0, 0.18],
     neck: [0.15, 0, 0.4],
     legs: [0.5, 0.12, 0, 0.7, 0],
   }),
   fallRight: makePose({
-    armR: [0.95, -0.15, 0.2, 0.1, 0.4, -0.4, 0],
-    armL: [0.4, -0.2, 0.85, 0, 1.3, 0, 0],
+    armR: reach([0.95, -0.15, 0.2], [0.85, -0.1, 0.5], -0.4),
+    armL: reach([0.4, -0.3, 0.85], [-0.5, 0.3, 0.8]),
     spine: [0.12, 0, -0.18],
     neck: [0.15, 0, -0.4],
     legs: [0.5, 0.12, 0, 0.7, 0],
   }),
   airA: makePose({
-    armL: [0.8, 0.5, 0.35, 0, 0.5, 0, 0],
-    armR: [0.8, -0.2, -0.1, 0, 0.9, 0, 0],
+    armL: reach([0.8, 0.5, 0.35], [0.5, 0.8, 0.3]),
+    armR: reach([0.85, -0.3, -0.1], [0.5, -0.1, 0.85]),
     chest: [-0.1, 0.15, 0],
     neck: [-0.2, 0, 0],
     legL: [0.95, 0.2, 0, 0.9, 0.3],
     legR: [-0.1, 0.2, 0, 0.7, 0.4],
   }),
   airB: makePose({
-    armL: [0.8, -0.2, -0.1, 0, 0.9, 0, 0],
-    armR: [0.8, 0.5, 0.35, 0, 0.5, 0, 0],
+    armL: reach([0.85, -0.3, -0.1], [0.5, -0.1, 0.85]),
+    armR: reach([0.8, 0.5, 0.35], [0.5, 0.8, 0.3]),
     chest: [-0.1, -0.15, 0],
     neck: [-0.2, 0, 0],
     legL: [-0.1, 0.2, 0, 0.7, 0.4],
@@ -131,38 +182,41 @@ export const POSES = {
 
   // On the floor.
   curl: makePose({
-    arms: [0.3, -0.5, 0.85, -0.5, 1.9, 0.2, 0],
+    arms: reach([0.3, -0.72, 0.62], [-0.72, 0.1, 0.68], 0.2),
     spine: [0.42, 0, 0],
     chest: [0.35, 0, 0],
     neck: [0.5, 0, 0],
     legs: [1.35, 0.05, 0, 1.6, 0.1],
   }),
   clutchHead: makePose({
-    arms: [0.35, 0.5, 0.8, 0.1, 2.3, 0.2, 0],
+    arms: reach([0.52, 0.4, 0.74], [-0.58, 0.76, -0.28], 0.2),
     spine: [0.35, 0, 0],
     chest: [0.25, 0, 0],
     neck: [0.45, 0, 0],
     legs: [1.05, 0.08, 0, 1.3, 0.1],
   }),
-  sprawl: makePose({ arms: [0.85, -0.45, 0.1, 0.1, 0.5, 0, 0], legs: [0.1, 0.22, 0.1, 0.25, 0.2] }),
+  sprawl: makePose({
+    arms: reach([0.85, -0.45, 0.1], [0.75, -0.1, 0.6]),
+    legs: [0.1, 0.22, 0.1, 0.25, 0.2],
+  }),
 
   // Getting up.
   sitUp: makePose({
-    arms: [0.55, -0.8, -0.25, 0.3, 0.25, -0.7, 0],
+    arms: reach([0.52, -0.78, -0.3], [0.42, -0.9, -0.02], -0.7),
     spine: [0.4, 0, 0],
     chest: [0.3, 0, 0],
     neck: [0.2, 0, 0],
     legs: [1.25, 0.15, 0.05, 1.75, 0.1],
   }),
   pushUp: makePose({
-    arms: [0.38, -0.35, 0.85, 0.1, 0.45, -0.9, 0],
+    arms: reach([0.45, -0.38, 0.8], [0.0, 0.0, 1], -0.9),
     spine: [0.05, 0, 0],
     chest: [-0.05, 0, 0],
     neck: [-0.35, 0, 0],
     legs: [1.2, 0.12, 0, 1.7, -0.2],
   }),
   crouch: makePose({
-    arms: [0.35, -0.75, 0.5, 0, 0.75, 0, 0],
+    arms: reach([0.32, -0.8, 0.45], [0.05, -0.3, 0.95]),
     spine: [0.35, 0, 0],
     chest: [0.25, 0, 0],
     neck: [-0.15, 0, 0],

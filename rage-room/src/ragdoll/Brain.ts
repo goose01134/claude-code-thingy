@@ -33,9 +33,16 @@ export type BrainEvent =
   | { type: 'recovered' };
 
 const GESTURES: Record<Temperament, PoseName[]> = {
-  calm: ['armsCrossed', 'handsOnHips', 'checkWatch', 'scratchHead', 'shrug'],
-  nervous: ['scratchHead', 'checkWatch', 'shrug', 'handsUp', 'wave'],
+  calm: ['armsCrossed', 'handsOnHips', 'checkWatch', 'scratchHead', 'facepalm'],
+  nervous: ['scratchHead', 'checkWatch', 'shrug', 'wave', 'beg'],
   cocky: ['armsCrossed', 'handsOnHips', 'point', 'shrug', 'wave'],
+  dummy: [],
+};
+/** What people do once they are back on their feet. */
+const COMEBACK: Record<Temperament, PoseName[]> = {
+  calm: ['dustOff', 'handsOnHips', 'shakeFist'],
+  nervous: ['handsUp', 'beg', 'dustOff'],
+  cocky: ['shakeFist', 'dustOff', 'cheer'],
   dummy: [],
 };
 
@@ -90,6 +97,9 @@ export class Brain {
   private clock: number;
   private headYaw = 0;
   private headPitch = 0;
+  private talking = 0;
+  private readonly glanceAt = new Vector3();
+  private glanceTime = 0;
   onEvent: ((e: BrainEvent) => void) | null = null;
 
   constructor(doll: Ragdoll, opts: { seed?: number; temperament?: Temperament; yaw?: number } = {}) {
@@ -108,6 +118,22 @@ export class Brain {
 
   private emit(e: BrainEvent): void {
     this.onEvent?.(e);
+  }
+
+  /** What the eyes are on right now, if anything. */
+  get gazeTarget(): Vector3 | null {
+    return this.glanceTime > 0 ? this.glanceAt : this.lookAt;
+  }
+
+  /** Look at something for a moment, e.g. a colleague flying past. */
+  glance(point: Vector3, seconds: number): void {
+    this.glanceAt.copy(point);
+    this.glanceTime = seconds;
+  }
+
+  /** Talk with the hands for a while. */
+  talk(seconds: number): void {
+    this.talking = seconds;
   }
 
   get conscious(): boolean {
@@ -211,6 +237,8 @@ export class Brain {
   update(dt: number): void {
     this.stateTime += dt;
     this.clock += dt;
+    this.glanceTime = Math.max(0, this.glanceTime - dt);
+    this.talking = Math.max(0, this.talking - dt);
     this.pain *= Math.exp(-1.1 * dt);
     this.fear = Math.max(0, this.fear - dt * 0.09);
     if (this.state === 'stand') this.daze = Math.max(0, this.daze - dt * 0.07);
@@ -275,7 +303,11 @@ export class Brain {
     const panicking = this.flee > 0;
     if (panicking) goal.set(Math.sin(t * 13) > 0 ? POSES.windmillA : POSES.windmillB);
     else if (scared && speed < 0.05) goal.set(this.fear > 0.85 ? POSES.cower : POSES.guard);
-    else goal.set(this.gesture ? POSES[this.gesture] : POSES.relaxed);
+    else if (this.gesture) {
+      goal.set(POSES[this.gesture]);
+      this.animateGesture(goal, this.gesture, t);
+    } else if (this.talking > 0 && !dummy) goal.set(Math.sin(t * 5.2) > 0 ? POSES.talkA : POSES.talkB);
+    else goal.set(POSES.relaxed);
 
     // Staggering: arms fly out for balance.
     const wobble = clamp01((b.reach - 0.14) * 3.2 + b.shock * 0.9) * (speed > 0.05 ? 0.25 : 1);
@@ -328,6 +360,24 @@ export class Brain {
     const loose = 1 - woozy * 0.35;
     doll.setTone(0.95 * loose, 0.9 * loose, (0.5 + wobble * 0.5 + (this.gesture ? 0.35 : 0)) * loose, 1);
     this.seek(goal, wobble > 0.2 || panicking ? 16 : 7, dt);
+  }
+
+  /** Small loops that keep a held gesture alive. */
+  private animateGesture(goal: Pose, name: PoseName, t: number): void {
+    if (name === 'wave') goal[P.armR + 3] = goal[P.armR + 3]! + Math.sin(t * 10) * 0.42;
+    else if (name === 'shakeFist') goal[P.armR + 4] = goal[P.armR + 4]! + Math.sin(t * 15) * 0.32;
+    else if (name === 'dustOff') {
+      goal[P.armL + 4] = goal[P.armL + 4]! + Math.sin(t * 11) * 0.28;
+      goal[P.armR + 4] = goal[P.armR + 4]! + Math.sin(t * 11 + 2.4) * 0.28;
+    } else if (name === 'cheer') {
+      goal[P.armL + 1] = goal[P.armL + 1]! + Math.sin(t * 9) * 0.25;
+      goal[P.armR + 1] = goal[P.armR + 1]! + Math.sin(t * 9) * 0.25;
+    } else if (name === 'scratchHead') goal[P.armR + 4] = goal[P.armR + 4]! + Math.sin(t * 13) * 0.1;
+    else if (name === 'facepalm') goal[P.neck + 1] = goal[P.neck + 1]! + Math.sin(t * 5) * 0.2;
+    else if (name === 'beg') {
+      goal[P.armL + 1] = goal[P.armL + 1]! + Math.sin(t * 8) * 0.06;
+      goal[P.armR + 1] = goal[P.armR + 1]! + Math.sin(t * 8) * 0.06;
+    } else if (name === 'point') goal[P.armR + 4] = goal[P.armR + 4]! + Math.max(0, Math.sin(t * 7)) * 0.35;
   }
 
   /** Gestures, wandering, fear. */
@@ -436,8 +486,9 @@ export class Brain {
     const head = this.doll.part(Bone.Head);
     let yaw = 0;
     let pitch = 0;
-    if (this.lookAt && this.temperament !== 'dummy') {
-      _d.copy(this.lookAt).sub(head.pos);
+    const target = this.gazeTarget;
+    if (target && this.temperament !== 'dummy') {
+      _d.copy(target).sub(head.pos);
       const dist = _d.length();
       if (dist < 8) {
         yaw = clamp(wrapAngle(Math.atan2(_d.x, _d.z) - this.balance.heading), -1.15, 1.15);
@@ -686,6 +737,8 @@ export class Brain {
     if (k >= 1) {
       this.failures = 0;
       this.setState('stand');
+      this.nextGesture = this.rng.range(2, 6);
+      if (this.temperament !== 'dummy') this.play(this.rng.pick(COMEBACK[this.temperament]), 1.9);
       this.emit({ type: 'recovered' });
     }
   }
