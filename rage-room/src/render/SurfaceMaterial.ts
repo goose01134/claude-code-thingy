@@ -88,7 +88,7 @@ Surf surfaceAt(vec3 base) {
     s.rough = clamp(s.rough + (n - 0.5) * 0.24 + (m.r - 0.5) * 0.22 + m.b * 0.2, 0.06, 1.0);
     s.color *= 0.88 + 0.2 * n;
   } else if (id == ${Pat.Fabric}) {
-    float near = 1.0 - smoothstep(0.0008, 0.003, px);
+    float near = 1.0 - smoothstep(0.0003, 0.0012, px);
     float weave = sin(p.x * 1700.0) * sin(p.y * 1700.0);
     s.color *= 1.0 + weave * 0.12 * near + (nz(p * 1.5).r - 0.5) * 0.22;
   } else if (id == ${Pat.Concrete}) {
@@ -132,9 +132,9 @@ Surf surfaceAt(vec3 base) {
     // Sealed and polished, worn dull where people walk.
     float worn = smoothstep(0.38, 0.62, b.r * 0.55 + a.a * 0.35 + c.r * 0.1);
     s.rough = mix(0.2, 0.52, worn);
-    float stain = smoothstep(0.64, 0.74, a.r * 0.45 + b.a * 0.52);
-    s.color *= 1.0 - 0.3 * stain;
-    s.rough -= 0.1 * stain;
+    float stain = smoothstep(0.52, 0.66, a.r * 0.62 + nz(p * 0.21 + 0.6).r * 0.38);
+    s.color *= 1.0 - 0.26 * stain;
+    s.rough -= 0.08 * stain;
     float scuff = b.b * 0.6 + c.b * 0.5;
     s.color = mix(s.color, s.color * 1.35 + 0.02, scuff * 0.4);
     s.rough += scuff * 0.15;
@@ -143,16 +143,15 @@ Surf surfaceAt(vec3 base) {
     float j = min(jp.x, jp.y);
     float joint = 1.0 - smoothstep(0.004, 0.0055 + px, j);
     // Hairline cracks.
-    vec2 wob = (c.rg - 0.5) * 0.05;
-    float crack = abs(nz(p * 0.11 + wob * 0.4 + 0.77).r - 0.47);
-    float ck = (1.0 - smoothstep(0.0006, 0.0022 + px * 0.4, crack)) * smoothstep(0.5, 0.62, a.a);
+    float crack = abs(nz(p * 0.11 + 0.77).r + (b.r - 0.5) * 0.22 + (c.r - 0.5) * 0.06 - 0.47);
+    float ck = (1.0 - smoothstep(0.0008, 0.0035 + px * 0.5, crack)) * smoothstep(0.56, 0.66, a.a);
     // Painted markings, scuffed through in places.
     vec4 t = texture2D(uFloor, (p - uFloorRect.xy) / uFloorRect.zw);
     float keep = smoothstep(0.3, 0.43, c.r * 0.45 + b.r * 0.35 + a.r * 0.28 - scuff * 0.22);
     float paint = t.a * keep;
     s.color = mix(s.color, t.rgb * (0.82 + 0.25 * c.r), paint * 0.94);
     s.rough = mix(s.rough, 0.42 + (c.g - 0.5) * 0.2, paint);
-    float dark = max(joint * 0.75, ck * 0.6);
+    float dark = max(joint * 0.6, ck * 0.5);
     s.color *= 1.0 - dark;
     s.rough = mix(s.rough, 0.95, dark);
     float fadeN = 1.0 - smoothstep(0.004, 0.02, px);
@@ -175,9 +174,9 @@ Surf surfaceAt(vec3 base) {
     // Decades of trolleys and leaks.
     float grime = smoothstep(0.55, 0.0, p.y) * (0.35 + 0.65 * a.r);
     float streak = smoothstep(0.55, 0.8, nz(vec2(p.x * 0.9, p.y * 0.035)).r) * 0.16;
-    float chip = smoothstep(0.665, 0.69, b.r * 0.42 + a.a * 0.42 + grime * 0.12);
+    float chip = smoothstep(0.7, 0.725, b.r * 0.6 + a.a * 0.3 + grime * 0.12);
     s.color *= 1.0 - 0.42 * grime - streak;
-    s.color = mix(s.color, vec3(0.42, 0.4, 0.37) * (0.8 + 0.3 * b.g), chip);
+    s.color = mix(s.color, vec3(0.5, 0.48, 0.44) * (0.8 + 0.3 * b.g), chip * 0.85);
     s.color *= 1.0 - 0.3 * mortar;
     s.rough = mix(s.rough + (b.r - 0.5) * 0.15, 0.93, max(chip, mortar * 0.6));
     vec2 dirE = d.x < d.y ? vec2(-sign(f.x), 0.0) : vec2(0.0, -sign(f.y));

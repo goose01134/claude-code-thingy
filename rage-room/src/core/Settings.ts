@@ -99,7 +99,7 @@ export const DEFAULTS: SettingsData = {
   invertY: false,
   toggleCrouch: false,
   keys: { ...DEFAULT_KEYS },
-  fov: 78,
+  fov: 96,
   headBob: 1,
   shake: 1,
   quality: 'auto',

@@ -377,6 +377,38 @@ export class GeoBuilder {
     return this;
   }
 
+  /** Flat convex polygon with a planar uv in metres. */
+  poly(pts: readonly Vector3[], s: Skin = {}): this {
+    if (pts.length < 3) return this;
+    const k = this.skin(s);
+    const n = new Vector3();
+    const e1 = new Vector3();
+    const e2 = new Vector3();
+    for (let i = 1; i < pts.length - 1; i++) {
+      n.add(e1.subVectors(pts[i]!, pts[0]!).cross(e2.subVectors(pts[i + 1]!, pts[0]!)));
+    }
+    if (n.lengthSq() < 1e-16) return this;
+    n.normalize();
+    const ax = Math.abs(n.x);
+    const ay = Math.abs(n.y);
+    const az = Math.abs(n.z);
+    const id = pts.map((p) => {
+      const [u, v] = ax >= ay && ax >= az ? [p.y, p.z] : ay >= az ? [p.x, p.z] : [p.x, p.y];
+      return this.vert(p, n, u + 1.7, v + 2.3, k);
+    });
+    for (let i = 1; i < id.length - 1; i++) this.idx.push(id[0]!, id[i]!, id[i + 1]!);
+    return this;
+  }
+
+  /** Adds an indexed patch with its own normals. */
+  patch(pts: readonly Vector3[], nrm: readonly Vector3[], uv: readonly number[], idx: readonly number[], s: Skin = {}): this {
+    const k = this.skin(s);
+    const o = this.vertexCount;
+    pts.forEach((p, i) => this.vert(p, nrm[i]!, uv[i * 2]!, uv[i * 2 + 1]!, k));
+    for (const i of idx) this.idx.push(o + i);
+    return this;
+  }
+
   build(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));

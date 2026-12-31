@@ -97,3 +97,34 @@ export function hull(points: ArrayLike<number>, round = 0.01): Jolt.Shape | null
   J.destroy(s);
   return out;
 }
+
+export type V3 = readonly [number, number, number];
+
+/** Authoring description of one collision primitive. */
+export type ShapeSpec = (
+  | { k: 'box'; h: V3 }
+  | { k: 'cyl'; hh: number; r: number }
+  | { k: 'cap'; hh: number; r: number }
+  | { k: 'ball'; r: number }
+  | { k: 'hull'; pts: number[] }
+) & { at?: V3; rot?: V3; round?: number };
+
+/** A fresh primitive whose density gives it the requested mass. */
+export function weighted(s: ShapeSpec, mass: number): Jolt.Shape | null {
+  let c: Jolt.ConvexShape;
+  if (s.k === 'box') {
+    const v = new J.Vec3(s.h[0], s.h[1], s.h[2]);
+    c = new J.BoxShape(v, Math.min(s.round ?? 0.012, s.h[0] * 0.8, s.h[1] * 0.8, s.h[2] * 0.8));
+    J.destroy(v);
+  } else if (s.k === 'cyl') c = new J.CylinderShape(s.hh, s.r, Math.min(s.round ?? 0.012, s.hh * 0.8, s.r * 0.8));
+  else if (s.k === 'cap') c = new J.CapsuleShape(s.hh, s.r);
+  else if (s.k === 'ball') c = new J.SphereShape(s.r);
+  else {
+    const h = hull(s.pts, s.round ?? 0.004);
+    if (!h) return null;
+    c = J.castObject(h, J.ConvexHullShape);
+  }
+  c.AddRef();
+  c.SetDensity(mass / Math.max(1e-7, c.GetVolume()));
+  return c;
+}

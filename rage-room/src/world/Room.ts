@@ -39,7 +39,7 @@ export const BENCH = { x: 6.6, z: 6.95, w: 4.2, h: 0.92, d: 0.8 } as const;
 export const QUIET = { x0: -9.9, x1: -5.3, z: -4.5 } as const;
 
 const C = {
-  upper: '#ddd3bf',
+  upper: '#dcd8cd',
   steel: '#8d9296',
   dark: '#2c2f33',
   yellow: '#d99e22',
@@ -104,20 +104,20 @@ export class Room {
     this.shafts = this.windowsAndShafts();
 
     // Late sun through the clerestory windows.
-    this.sun = new DirectionalLight('#ffd9a3', 5.2);
+    this.sun = new DirectionalLight('#ffdcae', 9);
     this.sun.position.set(-15, 11.2, -4.4);
     this.sun.target.position.set(0, 0.5, 0.6);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
     cam.left = -9.5;
     cam.right = 9.5;
-    cam.top = 9;
-    cam.bottom = -8;
+    cam.top = 11.6;
+    cam.bottom = -9.5;
     cam.near = 2;
-    cam.far = 34;
+    cam.far = 40;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
-    this.sky = new HemisphereLight('#cfe0ea', '#8a7a66', 0.42);
+    this.sky = new HemisphereLight('#d3e4f2', '#98938a', 0.85);
     this.group.add(this.sun, this.sun.target, this.sky);
   }
 
