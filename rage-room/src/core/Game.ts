@@ -3,6 +3,7 @@ import type { Character } from '../character/Character.ts';
 import type { Bark } from '../character/quips.ts';
 import type { Mood } from '../audio/Voice.ts';
 import { Gadgets } from '../player/Gadgets.ts';
+import type { HandInput } from '../player/Hands.ts';
 import { makeHit } from '../physics/PhysicsWorld.ts';
 import { dressHall, PLAYER_START, STAFF } from '../world/Layout.ts';
 import { propOf, type Prop } from '../world/Props.ts';
@@ -30,6 +31,8 @@ export interface Line {
 /** What a game mode can hook into. */
 export interface Mode {
   readonly id: string;
+  /** Eyes only: hands and feet are not available yet. */
+  readonly hold?: boolean;
   /** Fixed step, after physics. */
   step?(dt: number): void;
   /** Once per rendered frame, in game time. */
@@ -40,6 +43,7 @@ export interface Mode {
 }
 
 const MAX_STEPS = 5;
+const MAX_OBJECTS = 420;
 
 /** Runs the loop and owns the big transitions. Everything else lives in its own system. */
 export class Game {
@@ -60,6 +64,7 @@ export class Game {
   private shift = 0;
   private dirty = true;
   private curtain = 0;
+  private phaseAt = 0;
   private behind: (() => void) | null = null;
   private readonly menuPos = new Vector3(1.5, 1.52, 3.05);
   private readonly menuLook = new Vector3(0.02, 1.22, 0.1);
@@ -69,6 +74,9 @@ export class Game {
   onPhase: (p: Phase, was: Phase) => void = () => {};
   onFrame: (dt: number, real: number) => void = () => {};
   onReset: () => void = () => {};
+  onNote: (text: string) => void = () => {};
+  /** Fixed step, after physics. */
+  onStep: (dt: number) => void = () => {};
   /** Attract mode and other things that only happen on the title screen. */
   onMenuStep: (dt: number) => void = () => {};
 
@@ -148,6 +156,7 @@ export class Game {
     if (p === this.phase) return;
     const was = this.phase;
     this.phase = p;
+    this.phaseAt = performance.now();
     const { input, sound, clock } = this.s;
     input.clear();
     input.enabled = p === 'play';
@@ -160,6 +169,8 @@ export class Game {
   }
 
   private escape(): void {
+    // Losing the pointer lock and the key press itself can both arrive for one Esc.
+    if (performance.now() - this.phaseAt < 250) return;
     if (this.phase === 'play') this.setPhase('paused');
     else if (this.phase === 'browse') this.setPhase('play');
     else if (this.phase === 'paused') this.setPhase('play');
@@ -236,7 +247,16 @@ export class Game {
     return out;
   }
 
-  spawnProp(id: string, take = false): Prop {
+  /** Whether anything more fits without the frame rate paying for it. */
+  roomFor(): boolean {
+    if (this.s.props.wholeCount < MAX_OBJECTS) return true;
+    this.s.sound.ui('deny');
+    this.onNote('The fire marshal says the room is full. Remove something first.');
+    return false;
+  }
+
+  spawnProp(id: string, take = false): Prop | null {
+    if (!this.roomFor()) return null;
     const { props, player, fx, sound, bus, hands } = this.s;
     const m = props.models.get(id)!;
     const at = this.spot(m.radius, _v).clone();
@@ -285,7 +305,7 @@ export class Game {
   tick(dt: number): void {
     const { player, staff, hands, machines, world, combat, props, fx, input } = this.s;
     const live = this.phase === 'play' || this.phase === 'browse';
-    player.step(dt, live && this.phase === 'play' ? input : STILL);
+    player.step(dt, this.phase === 'play' && !this.mode?.hold ? input : STILL);
     staff.eye.copy(live ? player.eyePos : this.s.renderer.camera.position);
     staff.armed = live && hands.armed;
     staff.step(dt);
@@ -297,6 +317,7 @@ export class Game {
     props.step(dt);
     fx.step(dt, world.gravity.y);
     if (live) this.mode?.step?.(dt);
+    this.onStep(dt);
     if (this.phase === 'menu') this.onMenuStep(dt);
   }
 
@@ -328,8 +349,9 @@ export class Game {
     const turning = hands.rotating;
     if (playing && !turning) player.look(input, real);
     if (!frozen) {
-      hands.update(dt, input);
-      this.gadgets.update(dt, input);
+      const h = this.mode?.hold ? MUTE : input;
+      hands.update(dt, h);
+      this.gadgets.update(dt, h);
     }
     if (playing && turning) player.look(input, real);
 
@@ -510,6 +532,17 @@ const STILL = {
   axis(out: { x: number; y: number }): void {
     out.x = out.y = 0;
   },
+};
+
+/** Hands that do nothing. */
+const MUTE: HandInput = {
+  pressed: () => false,
+  down: () => false,
+  mouseDown: () => false,
+  mousePressed: () => false,
+  mouseReleased: () => false,
+  takeWheel: () => 0,
+  takeLook: () => {},
 };
 
 const _hit = makeHit();

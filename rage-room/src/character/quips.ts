@@ -67,7 +67,7 @@ const COMMON: Record<Bark, string[]> = {
 
 const PERSONAL: Record<string, Lines> = {
   gary: {
-    greet: ['Hi, Gary, Accounting.', 'I brought receipts.'],
+    greet: ['Hi. Gary, from Accounting.', 'I brought receipts.'],
     idle: ['Eleven years. No sick days.', 'I could be reconciling right now.', 'Pivot tables never hit me.', 'My wife packed soup.'],
     hurt: ['That is not deductible!', 'I will invoice you!', 'Depreciating! I am depreciating!', 'My lumbar!'],
     hurtBad: ['WRITE ME OFF!', 'I AM IN THE RED!'],

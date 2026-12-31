@@ -247,6 +247,7 @@ export class Combat {
       if (near >= radius) continue;
       const fall = (1 - near / radius) ** 1.4;
       hitBy.set(c, fall);
+      c.freeze(false);
       _v.copy(c.doll.com).sub(at).setY(0);
       if (_v.lengthSq() < 1e-4) _v.set(Math.random() - 0.5, 0, Math.random() - 0.5);
       _v.normalize().setY(0.95).normalize();

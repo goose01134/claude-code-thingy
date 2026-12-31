@@ -157,7 +157,7 @@ export class GameRenderer {
   private readonly flashColor = new Color();
   private pulse = 0;
   slow = 0;
-  exposure = 1.12;
+  exposure = 1.3;
   fade = 1;
   private env: Texture | null = null;
 

@@ -10,6 +10,8 @@ export interface GameEvents {
   knockout: { who: Character; byPlayer: boolean };
   break: { def: PropDef; at: Vector3; force: number; byPlayer: boolean; pieces: Prop[] };
   boom: { at: Vector3; power: number; byPlayer: boolean };
+  /** Somebody came back down. */
+  land: { who: Character; metres: number };
   lamp: { at: Vector3; byPlayer: boolean };
   throw: { prop: Prop | null; who: Character | null; speed: number; charge: number };
   grab: { prop: Prop | null; who: Character | null };

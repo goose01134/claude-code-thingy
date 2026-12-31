@@ -22,7 +22,7 @@ function windowBar(g: Ctx, w: number, title: string, color: string): void {
 
 /** Labels, screens and printed faces for everything that can be thrown. */
 export function createPropAtlas(): Atlas {
-  const a = new Atlas(2048, 1536);
+  const a = new Atlas(2048, 2048);
   const SCR: [number, number] = [384, 226];
 
   a.add('screenSheet', ...SCR, (g, w, h) => {
@@ -212,6 +212,14 @@ export function createPropAtlas(): Atlas {
       g.lineTo(x - 20, 176);
       g.fill();
     }
+  });
+  a.add('skip', 420, 150, (g, w, h) => {
+    g.fillStyle = '#d9a21c';
+    g.fillRect(0, 0, w, h);
+    text(g, 'GENERAL WASTE', w / 2, 44, 62, '#26241f', { max: w - 24 });
+    text(g, 'No tyres. No paint. No colleagues.', w / 2, 100, 27, '#26241f', { font: SANS, weight: 600, max: w - 24 });
+    g.fillStyle = 'rgba(38,36,31,.55)';
+    for (let i = 0; i < 26; i++) g.fillRect((i * 97) % w, (i * 53) % h, 5 + (i % 4) * 4, 1.6);
   });
   a.add('flammable', 300, 170, (g, w, h) => {
     g.fillStyle = '#b3261e';

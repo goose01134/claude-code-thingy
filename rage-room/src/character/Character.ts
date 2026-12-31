@@ -77,6 +77,8 @@ export class Character {
   readonly spawn = new Vector3();
   spawnYaw = 0;
   removed = false;
+  /** Posed by hand in creative mode. */
+  frozen = false;
   /** World time the player last had a hand in what happens to this person. */
   lastTouch = -99;
   /** Refractory time per bone, so one crash does not count as twenty. */
@@ -171,6 +173,8 @@ export class Character {
 
   /** Applies a blow: momentum to the body, news to the brain. Returns severity. */
   takeHit(h: Hit, applyImpulse: boolean): number {
+    // A good knock brings a statue back to life.
+    if (this.frozen && h.impulse > 12) this.freeze(false);
     if (applyImpulse) this.doll.strike(h.bone, h.dir, h.impulse, h.point);
     return this.brain.hit(h);
   }
@@ -210,8 +214,18 @@ export class Character {
 
   // -------------------------------------------------------------------- update
 
+  /** Holds the pose they are in, like a statue, until released. */
+  freeze(on: boolean): void {
+    if (on === this.frozen) return;
+    this.frozen = on;
+    for (const b of this.doll.parts) b.setFrozen(on);
+    this.wasStill = false;
+    if (!on) this.brain.fall();
+  }
+
   /** Fixed-step logic. */
   step(dt: number): void {
+    if (this.frozen) return;
     this.brain.update(dt);
     const airborne = this.brain.state === 'fall' && this.doll.com.y > 1.6 && this.doll.comVel.length() > 5;
     this.airTime = airborne ? this.airTime + dt : 0;
@@ -266,6 +280,7 @@ export class Character {
   // --------------------------------------------------------------------- reset
 
   reset(position?: Vector3, yaw?: number): void {
+    this.freeze(false);
     this.brain.reset(position ?? this.spawn, yaw ?? this.spawnYaw);
     this.clean();
     this.damage = 0;

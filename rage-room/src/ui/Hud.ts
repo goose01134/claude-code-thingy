@@ -58,6 +58,7 @@ export class Hud {
   private readonly steps: { id: string; el: HTMLElement; done: boolean }[] = [];
   private stickyOn = false;
   readonly count = h('div', 'count');
+  private readonly strip = h('div', 'strip');
 
   constructor(game: Game, ledger: Ledger) {
     this.game = game;
@@ -103,6 +104,7 @@ export class Hud {
       this.slow,
       this.sticky,
       this.count,
+      this.strip,
       this.clickMe,
     );
 
@@ -146,6 +148,13 @@ export class Hud {
     this.notes.append(p);
     while (this.notes.children.length > 3) this.notes.firstChild!.remove();
     p.addEventListener('animationend', () => p.remove());
+  }
+
+  /** Reminder of the building keys, for a while. */
+  keys(): void {
+    const s = this.game.s.settings;
+    const row = (a: Parameters<typeof cap>[1], label: string): HTMLElement => h('span', '', cap(s, a), label);
+    this.strip.replaceChildren(row('freeze', 'Freeze'), row('duplicate', 'Copy'), row('remove', 'Delete'), row('spawnMenu', 'Object menu'));
   }
 
   /** Big short word in the middle: countdowns and verdicts. */
@@ -235,6 +244,7 @@ export class Hud {
     this.quiet = 99;
     text(this.sum, '$0');
     this.notes.replaceChildren();
+    this.strip.replaceChildren();
     this.count.classList.remove('pop');
     this.sticky.style.display = checklist && this.stickyOn ? '' : 'none';
     const allowed = this.game.gadgets.allowed;

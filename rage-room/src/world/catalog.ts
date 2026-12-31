@@ -1022,6 +1022,71 @@ add({
   parts: [part([0, 0.44, 0], 22, 'metal', [{ k: 'cyl', hh: 0.44, r: 0.29 }], drumDraw('#b3261e', '#e0a72c', true))],
 });
 
+{
+  // A builder's skip: sloping ends, so colleagues slide in and struggle out.
+  const L0 = 0.72;
+  const L1 = 1.16;
+  const W = 0.68;
+  const Y0 = -0.5;
+  const Y1 = 0.5;
+  const T = 0.035;
+  const wall = (z: number): number[] => {
+    const out: number[] = [];
+    for (const dz of [-T, T]) for (const [x, y] of [[-L0, Y0], [L0, Y0], [L1, Y1], [-L1, Y1]] as const) out.push(x, y, z + dz);
+    return out;
+  };
+  const end = (s: number): number[] => {
+    const out: number[] = [];
+    for (const z of [-W, W]) for (const [x, y] of [[L0 - T, Y0], [L0 + T, Y0], [L1 + T, Y1], [L1 - T, Y1]] as const) out.push(s * x, y, z);
+    return out;
+  };
+  add({
+    id: 'skip',
+    label: 'Skip',
+    note: 'For rubbish, careers and colleagues.',
+    group: 'Yard',
+    price: 480,
+    friction: 0.7,
+    parts: [
+      part([0, 0.56, 0], 260, 'metal', [
+        { k: 'box', h: [L0, 0.03, W], at: [0, Y0 + 0.02, 0] },
+        { k: 'hull', pts: wall(W) },
+        { k: 'hull', pts: wall(-W) },
+        { k: 'hull', pts: end(1) },
+        { k: 'hull', pts: end(-1) },
+      ], (g) => {
+        const Y = paint('#d9a21c', 0.55);
+        const IN = paint('#a97c1a', 0.8);
+        const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+        for (const s of [-1, 1]) {
+          const o = s * (W + T);
+          const i = s * (W - T);
+          const face = [v(-L0, Y0, o), v(L0, Y0, o), v(L1, Y1, o), v(-L1, Y1, o)];
+          const back = [v(-L0, Y0, i), v(L0, Y0, i), v(L1, Y1, i), v(-L1, Y1, i)];
+          g.poly(s > 0 ? face : face.reverse(), Y);
+          g.poly(s > 0 ? back.reverse() : back, IN);
+          // Sloping end plates.
+          const e = [v(s * (L0 + T), Y0, -W - T), v(s * (L0 + T), Y0, W + T), v(s * (L1 + T), Y1, W + T), v(s * (L1 + T), Y1, -W - T)];
+          const f = [v(s * (L0 - T), Y0, -W), v(s * (L0 - T), Y0, W), v(s * (L1 - T), Y1, W), v(s * (L1 - T), Y1, -W)];
+          g.poly(s > 0 ? e.reverse() : e, Y);
+          g.poly(s > 0 ? f : f.reverse(), IN);
+          // Rim, ribs and lifting lugs.
+          g.box(0, Y1, o * 0.985, L1 * 2 + 0.12, 0.07, 0.09, { ...Y, bevel: 0.016 });
+          g.box(s * L1, Y1, 0, 0.09, 0.07, W * 2 + 0.1, { ...Y, bevel: 0.016 });
+          for (const x of [-0.62, 0.62]) {
+            g.box(x, 0, o + s * 0.022, 0.07, 1, 0.05, { ...Y, bevel: 0.012 });
+            g.cyl(x * 0.55, 0.22, o + s * 0.06, 0.032, 0.032, 0.14, 14, { ...steel('#8d8a84', 0.45), rot: [Math.PI / 2, 0, 0] });
+          }
+          g.quad(0, -0.02, o + s * 0.004, 0.95, 0.34, { ...print('skip', { rough: 0.6 }), rot: [0, s > 0 ? 0 : Math.PI, 0] });
+        }
+        g.box(0, Y0 + 0.02, 0, L0 * 2, 0.05, W * 2, IN);
+        g.box(0, Y0 - 0.03, 0.4, L0 * 1.9, 0.05, 0.1, paint(DARK));
+        g.box(0, Y0 - 0.03, -0.4, L0 * 1.9, 0.05, 0.1, paint(DARK));
+      }),
+    ],
+  });
+}
+
 add({
   id: 'cone',
   label: 'Traffic cone',

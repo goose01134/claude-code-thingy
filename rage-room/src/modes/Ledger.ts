@@ -85,10 +85,12 @@ export class Ledger {
   private chainValue = 0;
   private readonly recent = new Map<string, { left: number; e: Entry }>();
   private readonly air = new Map<Character, { from: Vector3; time: number; ground: number }>();
+  private readonly bus: Bus;
   private readonly world: PhysicsWorld;
   private readonly staff: Staff;
 
   constructor(bus: Bus, world: PhysicsWorld, staff: Staff) {
+    this.bus = bus;
     this.world = world;
     this.staff = staff;
     bus.on('break', (e) => {
@@ -212,6 +214,7 @@ export class Ledger {
       this.flight = metres;
       this.flightWho = c.name;
     }
+    this.bus.emit('land', { who: c, metres });
     const amount = Math.round((metres * 45) / 10) * 10;
     this.add({ text: `${c.name}, business travel, ${metres.toFixed(1)} m`, amount, kind: 'flight', key: `fly:${c.name}`, count: 1, at: c.doll.com.clone() }, 0);
   }

@@ -201,6 +201,7 @@ export class Machines {
         const feet = who.doll.com;
         if (Math.abs(feet.x - LAUNCH_PAD.x) > 0.85 || Math.abs(feet.z - LAUNCH_PAD.z) > 0.85 || feet.y > 2) continue;
         seen.add(who);
+        who.freeze(false);
         who.lastTouch = this.world.time;
         who.brain.fall();
         who.brain.frighten(0.8);
@@ -255,6 +256,8 @@ export class Machines {
     this.ballState = 'swinging';
     this.ballT = 0;
     this.winch!.setEnabled(false);
+    // It has usually been hanging still long enough to fall asleep.
+    this.ball.body.wake();
     this.ball.lastTouch = this.world.time;
     this.sound.play('clunk', { at: this.ball.body.pos, gain: 1.3, wet: 0.5 });
     this.sound.play('gust', { at: this.ball.body.pos, gain: 0.35, rate: 0.6, delay: 0.25 });

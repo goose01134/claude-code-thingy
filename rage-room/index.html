@@ -7,14 +7,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="color-scheme" content="light" />
     <style>
-      html, body { margin: 0; height: 100%; background: #12201d; overflow: hidden; overscroll-behavior: none; }
+      html, body { margin: 0; height: 100%; background: #1d3a35; overflow: hidden; overscroll-behavior: none; }
       #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
       #ui { position: fixed; inset: 0; pointer-events: none; }
+      /* The loading screen has to look right before anything else has arrived. */
+      #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #1d3a35; color: #f3ede0; font: 400 16px/1.4 Barlow, system-ui, sans-serif; transition: opacity .6s; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot > div { width: min(25rem, 80vw); }
+      #boot svg { display: block; width: 4.6rem; height: 4.6rem; margin: 0 0 1.1rem -.2rem; color: #e0593a; }
+      #boot h1 { margin: 0; font: 800 clamp(3.4rem, 15vw, 5rem)/.86 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: -.01em; text-transform: uppercase; }
+      #boot p { margin: .9rem 0 .55rem; min-height: 1.4em; }
+      #boot i { display: block; height: .55rem; border: 2px solid #f3ede0; padding: 2px; }
+      #boot b { display: block; height: 100%; width: 100%; background: #e0a72c; transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s; }
+      #boot.stuck i { display: none; }
     </style>
   </head>
   <body>
     <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
     <div id="ui"></div>
+    <div id="boot" role="status">
+      <div>
+        <svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M42.6 9.5 A21 21 0 1 0 50.5 25.8" stroke-width="6" /><path d="M41 7 L33.5 21.5 L39 26.5 L27.5 40" stroke-width="3.4" /></svg>
+        <h1>Rage Room</h1>
+        <p>Loading</p>
+        <i><b></b></i>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

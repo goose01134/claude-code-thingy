@@ -126,7 +126,7 @@ export class Room {
     cam.far = 40;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
-    this.sky = new HemisphereLight('#d3e4f2', '#98938a', 0.85);
+    this.sky = new HemisphereLight('#d3e4f2', '#98938a', 1.25);
     this.group.add(this.sun, this.sun.target, this.sky);
   }
 

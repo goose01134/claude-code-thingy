@@ -106,6 +106,10 @@ export class Input {
     this.keys.clear();
     this.buttons.clear();
     this.virtual.clear();
+    this.pressedKeys.clear();
+    this.pressedButtons.clear();
+    this.pressedVirtual.clear();
+    this.wheelSum = 0;
     this.stick.x = this.stick.y = 0;
     this.dx = this.dy = 0;
   }

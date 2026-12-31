@@ -129,6 +129,8 @@ export class PropSystem {
   private readonly loose: Prop[] = [];
   private readonly struck = new Set<Prop>();
   maxLoose = 260;
+  /** Creative mode can switch breakage off. */
+  unbreakable = false;
   onBreak: (b: BreakInfo) => void = () => {};
   /** Somebody hit this on purpose. */
   onStruck: (p: Prop, impulse: number, dir: Vector3) => void = () => {};
@@ -406,6 +408,10 @@ export class PropSystem {
   get looseCount(): number {
     return this.loose.length;
   }
+  /** Whole objects, not counting fragments. */
+  get wholeCount(): number {
+    return this.list.size - this.loose.length;
+  }
 
   // -------------------------------------------------------------------- damage
 
@@ -453,7 +459,7 @@ export class PropSystem {
       for (const p of list) {
         const j = p.blow;
         p.blow = 0;
-        if (p.removed || !p.def) continue;
+        if (p.removed || !p.def || this.unbreakable) continue;
         const f = j / p.def.tough!;
         // Taps do nothing; repeated solid knocks wear it down.
         if (f < 0.22) continue;

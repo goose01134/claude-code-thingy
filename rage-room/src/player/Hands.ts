@@ -134,6 +134,7 @@ export class Hands {
   creative = false;
   /** Challenge rules can take the hands away. */
   noGrab = false;
+  noPeople = false;
   noStrike = false;
 
   /** Kick timeline in seconds, or -1. */
@@ -309,7 +310,7 @@ export class Hands {
     }
     if (this.noGrab) return;
     if (f.kind === 'person') {
-      this.grab(true);
+      if (!this.noPeople) this.grab(true);
       return;
     }
     const p = f.prop;
@@ -473,7 +474,8 @@ export class Hands {
   /** Takes hold of whatever point is under the crosshair: limbs, heavy furniture. */
   private grab(sticky: boolean): void {
     const f = this.focus;
-    if (this.hold || !f.body || (f.kind !== 'prop' && f.kind !== 'person')) return;
+    if (this.hold || !f.body || (f.kind !== 'prop' && f.kind !== 'person') || (f.who && this.noPeople)) return;
+    f.who?.freeze(false);
     if (f.prop) {
       if (this.fixed(f.prop)) return;
       this.free(f.prop);
@@ -998,7 +1000,7 @@ export class Hands {
       out.title = who.name;
       out.note = who.look.role;
       if (this.gadget) return out;
-      if (!this.noGrab) add('secondary', f.body!.tag === Bone.Head ? 'Grab head' : 'Grab');
+      if (!this.noGrab && !this.noPeople) add('secondary', f.body!.tag === Bone.Head ? 'Grab head' : 'Grab');
       if (who.brain.state !== 'stand') add('reset', 'Help up');
       return out;
     }

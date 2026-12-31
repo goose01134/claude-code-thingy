@@ -16,8 +16,10 @@ export const Layer = {
   QueryStatic: 8,
   QuerySolid: 9,
   Character: 10,
+  /** Invisible lines only the player respects. */
+  Fence: 11,
 } as const;
-const NUM_LAYERS = 11;
+const NUM_LAYERS = 12;
 
 const COLLIDES: [number, number][] = [
   [Layer.Static, Layer.Prop],
@@ -45,6 +47,7 @@ const COLLIDES: [number, number][] = [
   [Layer.Character, Layer.Static],
   [Layer.Character, Layer.Prop],
   [Layer.Character, Layer.Ragdoll],
+  [Layer.Character, Layer.Fence],
 ];
 
 export interface BodyOptions {
@@ -157,6 +160,7 @@ export class PhysicsWorld {
     const bp = new J.BroadPhaseLayerInterfaceTable(NUM_LAYERS, 3);
     for (let i = 0; i < NUM_LAYERS; i++) bp.MapObjectToBroadPhaseLayer(i, BP_MOVING);
     bp.MapObjectToBroadPhaseLayer(Layer.Static, BP_STATIC);
+    bp.MapObjectToBroadPhaseLayer(Layer.Fence, BP_STATIC);
     bp.MapObjectToBroadPhaseLayer(Layer.Debris, BP_DEBRIS);
     J.destroy(BP_STATIC);
     J.destroy(BP_MOVING);

@@ -173,7 +173,7 @@ export class Staff {
     c.say('reset');
   }
 
-  private floorBelow(p: Vector3): number {
+  floorBelow(p: Vector3): number {
     return this.world.raycast(_v.set(p.x, p.y + 0.6, p.z), _down, 8, 9, _hit) ? _hit.point.y : 0;
   }
 
