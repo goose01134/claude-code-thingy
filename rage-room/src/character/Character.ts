@@ -77,6 +77,11 @@ export class Character {
   readonly spawn = new Vector3();
   spawnYaw = 0;
   removed = false;
+  /** World time the player last had a hand in what happens to this person. */
+  lastTouch = -99;
+  /** Refractory time per bone, so one crash does not count as twenty. */
+  readonly tender = new Float32Array(BONE_COUNT);
+  greeted = false;
 
   constructor(
     world: PhysicsWorld,
@@ -266,6 +271,7 @@ export class Character {
     this.damage = 0;
     this.quiet = 0;
     this.wasStill = false;
+    this.tender.fill(0);
     this.syncBones(1);
   }
 

@@ -49,6 +49,8 @@ export interface WeaponSpec {
   time: number;
   two?: boolean;
   radius?: number;
+  /** Which side lands first: the x face (default) or the flat z face, like a pan. */
+  face?: 'x' | 'z';
 }
 
 export type PropGroup = 'Office' | 'Furniture' | 'Fragile' | 'Yard' | 'Weapons' | 'Toys' | 'Hazards';

@@ -337,6 +337,11 @@ export class PhysicsWorld {
     return this.slots[uid] ?? null;
   }
 
+  bodyById(id: Jolt.BodyID): PhysBody | null {
+    const b = this.system.GetBodyLockInterfaceNoLock().TryGetBody(id);
+    return this.slots[b.GetUserData()] ?? null;
+  }
+
   // ----------------------------------------------------------------------- step
 
   step(): void {

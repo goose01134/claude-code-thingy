@@ -68,6 +68,8 @@ export class Prop implements BodyOwner {
   fuse = -1;
   private drawn = false;
   casterOn = false;
+  /** Last correction before drawing, used to lock a held object to the camera. */
+  adjust: ((pos: Vector3, quat: Quaternion) => void) | null = null;
 
   constructor(model: Model, body: PhysBody) {
     this.model = model;
@@ -80,7 +82,7 @@ export class Prop implements BodyOwner {
     return this.model.label;
   }
   needsDraw(): boolean {
-    if (this.body.active || this.dying >= 0) {
+    if (this.body.active || this.dying >= 0 || this.adjust) {
       this.drawn = false;
       return true;
     }
@@ -541,6 +543,7 @@ export class PropSystem {
 
   private place(p: Prop, alpha: number): void {
     p.body.sample(alpha, _v, _q);
+    p.adjust?.(_v, _q);
     _s.copy(ONE);
     if (p.dying >= 0) _s.setScalar(Math.max(0.001, 1 - p.dying / 0.45));
     _m.compose(_v, _q, _s);

@@ -948,7 +948,7 @@ add({
   price: 8,
   tough: 120,
   spray: ['splinters'],
-  weapon: { grip: [0, 0.35, 0], reach: 1.25, power: 190, time: 0.62, two: true, radius: 0.14 },
+  weapon: { grip: [0, 0.35, 0], reach: 1.25, power: 190, time: 0.62, two: true, radius: 0.14, face: 'z' },
   parts: [
     slab([0.2, 2.0, 0.042], [0, 1.0, 0], wood('#bf935c', 0.8), 7.5, { shards: 3, core: RAW_WOOD, brittle: true }),
   ],
@@ -1200,7 +1200,7 @@ add({
   group: 'Weapons',
   price: 25,
   sound: 'pan',
-  weapon: { grip: [0, 0.1, 0], reach: 0.34, power: 165, time: 0.4, radius: 0.13 },
+  weapon: { grip: [0, 0.1, 0], reach: 0.34, power: 165, time: 0.4, radius: 0.13, face: 'z' },
   parts: [
     part([0, 0.12, 0], 0.4, 'plastic', [{ k: 'box', h: [0.014, 0.1, 0.009] }], (g) => {
       g.box(0, 0, 0, 0.028, 0.19, 0.018, { ...plastic('#26241f', 0.5), bevel: 0.007 });
@@ -1237,7 +1237,7 @@ add({
   tough: 105,
   spray: ['splinters', 'splinters'],
   sound: 'guitar',
-  weapon: { grip: [0, 0.2, 0], reach: 0.6, power: 150, time: 0.6, two: true, radius: 0.18 },
+  weapon: { grip: [0, 0.2, 0], reach: 0.6, power: 150, time: 0.6, two: true, radius: 0.18, face: 'z' },
   parts: [
     part([0, 0.24, 0], 0.7, 'wood', [{ k: 'box', h: [0.026, 0.25, 0.015] }], (g) => {
       g.box(0, 0.04, 0, 0.048, 0.42, 0.026, { ...wood('#6b4327', 0.4), bevel: 0.008 });
