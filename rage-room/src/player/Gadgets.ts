@@ -541,7 +541,7 @@ class Ropes implements Gadget {
       return;
     }
     this.join(this.start, at);
-    this.start = null;
+    this.drop();
     this.c.sound.play('clunk', { at: _hit.point, gain: 0.5, rate: 1.5 });
   }
 

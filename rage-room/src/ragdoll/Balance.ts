@@ -329,7 +329,8 @@ export class Balance {
       const t = this.footTethers[i]!;
       t.setEnabled(true);
       const grip = lift * (f.swinging ? 1 : 0.9);
-      t.setLinear(8000 * m, 330 * m, 430 * m * grip, 8000 * m, 330 * m, 260 * m * grip);
+      // Soles grip sideways but do not stick: anything strong enough lifts them off.
+      t.setLinear(8000 * m, 330 * m, 430 * m * grip, 8000 * m, 330 * m, 260 * m * grip, -(f.swinging ? 260 : 24) * m * grip);
       t.setAngular(70 * m, 6 * m, 38 * m * lift);
       quatYaw(_q, f.yaw + f.side * 0.12);
       _foot.copy(plan.footOffset).applyQuaternion(_q);

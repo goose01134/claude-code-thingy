@@ -468,9 +468,11 @@ export class Room {
       g.at(p.x, 0, p.z, p.yaw);
       g.box(0, 0.015, 0, 0.42, 0.03, 0.42, { color: C.steel, rough: 0.45, metal: 0.7, pat: Pat.Brushed });
       g.box(0, 0.46, 0, 0.17, 0.9, 0.17, dark);
-      g.box(0, 1.0, 0.0, 0.38, 0.27, 0.26, { ...body, rot: [-0.42, 0, 0], bevel: 0.02 });
-      g.quad(0, 0.955, 0.126, 0.34, 0.12, { color: '#ffffff', rough: 0.5, pat: Pat.Atlas, rect: this.atlas.rect(p.sign), rot: [-0.42, 0, 0] });
-      for (const s of [-1, 1]) g.rod([s * 0.205, 0.98, 0.02], [s * 0.205, 1.17, -0.03], 0.012, 8, body);
+      // The top leans towards whoever is about to regret pressing it, with the sign behind.
+      g.box(0, 1.0, 0.0, 0.38, 0.27, 0.26, { ...body, rot: [0.42, 0, 0], bevel: 0.02 });
+      g.box(0, 1.315, -0.13, 0.42, 0.17, 0.016, { ...dark, rot: [-0.1, 0, 0] });
+      g.quad(0, 1.3155, -0.1205, 0.396, 0.14, { color: '#ffffff', rough: 0.5, pat: Pat.Atlas, rect: this.atlas.rect(p.sign), rot: [-0.1, 0, 0] });
+      for (const s of [-1, 1]) g.rod([s * 0.16, 1.02, -0.1], [s * 0.16, 1.34, -0.142], 0.012, 8, dark);
       g.origin();
     }
     const { pivot } = PENDULUM;

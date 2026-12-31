@@ -323,11 +323,15 @@ export class Game {
     const playing = this.phase === 'play';
 
     if (playing) this.keys();
+    // Aim first, so a click acts on what the crosshair is on right now. While an object
+    // is being turned in the hands, the hands get the mouse instead.
+    const turning = hands.rotating;
+    if (playing && !turning) player.look(input, real);
     if (!frozen) {
       hands.update(dt, input);
       this.gadgets.update(dt, input);
     }
-    if (playing) player.look(input, real);
+    if (playing && turning) player.look(input, real);
 
     // Physics at a steady 60 steps a second, whatever the screen does.
     this.acc += dt;

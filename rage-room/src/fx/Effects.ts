@@ -74,7 +74,7 @@ export class Effects {
       this.ink.set(l.mark);
       this.mist.set(l.mist);
       this.liquidMetal = l.metal;
-      this.marks.life = s.marks;
+      this.marks.life = s.marks >= 300 ? 1e6 : s.marks;
     });
   }
 

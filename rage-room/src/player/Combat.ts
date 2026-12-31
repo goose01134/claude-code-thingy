@@ -240,27 +240,41 @@ export class Combat {
   explode(at: Vector3, power: number, radius: number, kind: 'fire' | 'foam' | 'air', byPlayer: boolean): void {
     const k = this.settings.data.force;
     const hitBy = new Map<Character, number>();
+    // People are thrown as a whole, however much of them was close enough to matter.
+    for (const c of this.people) {
+      let near = radius;
+      for (const p of c.doll.parts) near = Math.min(near, p.pos.distanceTo(at));
+      if (near >= radius) continue;
+      const fall = (1 - near / radius) ** 1.4;
+      hitBy.set(c, fall);
+      _v.copy(c.doll.com).sub(at).setY(0);
+      if (_v.lengthSq() < 1e-4) _v.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+      _v.normalize().setY(0.95).normalize();
+      const speed = Math.min(14.5, (power * fall) / 27) * k;
+      for (const p of c.doll.parts) {
+        _dir.copy(p.pos).sub(at).normalize().multiplyScalar(speed * 0.4).addScaledVector(_v, speed * 0.78);
+        p.impulse(_dir.multiplyScalar(p.mass));
+      }
+    }
     for (const b of [...this.world.movers]) {
       if (!b.dynamic || b.removed) continue;
       _v.copy(b.pos).sub(at);
       const d = _v.length();
-      if (d > radius) continue;
+      if (d > radius || characterOf(b)) continue;
       const fall = (1 - d / radius) ** 1.4;
       _v.divideScalar(Math.max(d, 0.05));
-      _v.y += 0.35;
-      _v.normalize();
-      const who = characterOf(b);
       const prop = propOf(b);
+      _v.y += 0.4;
+      _v.normalize();
       if (prop) {
         if (byPlayer) prop.lastTouch = this.world.time;
         this.props.strike(prop, b.pos.clone(), _v.clone(), power * 0.55 * fall * k);
         if (prop.frozen && !prop.hung) continue;
       }
       // Area grows with size, so heavy things still move but light things fly.
-      const speed = clamp((power * fall) / (b.mass * (who ? 3.2 : 1) + 10), 0, 19) * k;
+      const speed = clamp((power * fall) / (b.mass + 10), 0, 19) * k;
       b.impulse(_dir.copy(_v).multiplyScalar(speed * b.mass));
       b.angularImpulse(_dir.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(speed * b.mass * 0.12));
-      if (who) hitBy.set(who, Math.max(hitBy.get(who) ?? 0, fall));
       if (b.owner?.kind === 'lamp') this.lampHit(b.owner as Lamp, power * fall * 0.6, byPlayer);
     }
     for (const [who, fall] of hitBy) {
