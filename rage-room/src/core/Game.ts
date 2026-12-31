@@ -8,7 +8,7 @@ import { makeHit } from '../physics/PhysicsWorld.ts';
 import { dressHall, PLAYER_START, STAFF } from '../world/Layout.ts';
 import { propOf, type Prop } from '../world/Props.ts';
 import type { Systems } from './Boot.ts';
-import { clamp, damp, lerp, rng, smooth } from './mathx.ts';
+import { approach, blendFrom, clamp, damp, lerp, rng, smooth } from './mathx.ts';
 
 /**
  * menu     the title screen, over the live room
@@ -155,6 +155,7 @@ export class Game {
   setPhase(p: Phase): void {
     if (p === this.phase) return;
     const was = this.phase;
+    if (this.phase === 'menu' && p === 'play') this.s.renderer.recheck();
     this.phase = p;
     this.phaseAt = performance.now();
     const { input, sound, clock } = this.s;
@@ -372,7 +373,7 @@ export class Game {
     player.render(alpha, dt);
     const cam = renderer.camera;
     const toEyes = this.phase === 'menu' ? 0 : 1;
-    this.eyes = toEyes > this.eyes ? Math.min(1, this.eyes + real / 1.15) : Math.max(0, this.eyes - real / 0.9);
+    this.eyes = approach(this.eyes, toEyes, real / (toEyes ? 1.15 : 0.9));
     player.rig.apply(cam, player.eyePos, player.yaw, player.pitch);
     if (this.eyes < 1) this.titleShot(real);
     const e = smooth(this.eyes);
@@ -487,9 +488,7 @@ export class Game {
     // Hand-held, barely.
     _m.lookAt(_v, _w, _up.set(Math.sin(t * 0.23) * 0.008, 1, 0));
     _q.setFromRotationMatrix(_m);
-    const e = smooth(this.eyes);
-    cam.position.lerpVectors(_v, cam.position, e);
-    cam.quaternion.slerpQuaternions(_q, cam.quaternion, e);
+    blendFrom(cam.position, cam.quaternion, _v, _q, smooth(this.eyes));
     cam.updateMatrixWorld(true);
   }
 

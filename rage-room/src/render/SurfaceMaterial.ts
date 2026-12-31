@@ -284,7 +284,9 @@ export function createSurfaceMaterial(o: SurfaceOptions): MeshStandardMaterial &
           vec3 r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
           vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);
-          normal = normalize(abs(det) * normal - g);
+          vec3 bumped = abs(det) * normal - g;
+          float len = dot(bumped, bumped);
+          if (len > 1e-24) normal = bumped * inversesqrt(len);
         }`,
       );
     if (o.room) {
@@ -297,7 +299,8 @@ export function createSurfaceMaterial(o: SurfaceOptions): MeshStandardMaterial &
           uniform vec3 uBoxMax;
           uniform vec3 uProbe;
           vec3 boxProject(vec3 dir) {
-            vec3 inv = 1.0 / (dir + vec3(1e-5));
+            // Never divide by nothing: rays along a wall have a zero in them.
+            vec3 inv = 1.0 / mix(vec3(-1.0), vec3(1.0), greaterThanEqual(dir, vec3(0.0))) / max(abs(dir), vec3(1e-4));
             vec3 t1 = (uBoxMax - vWorldP) * inv;
             vec3 t2 = (uBoxMin - vWorldP) * inv;
             vec3 tm = max(t1, t2);

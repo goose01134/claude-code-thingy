@@ -505,7 +505,9 @@ export function createCharacterMaterial(
           vec3 r2 = cross(normal, dpx);
           float det = dot(dpx, r1);
           vec3 grad = sign(det) * (hx * r1 + hy * r2);
-          normal = normalize(abs(det) * normal - grad);
+          vec3 bumped = abs(det) * normal - grad;
+          float len = dot(bumped, bumped);
+          if (len > 1e-24) normal = bumped * inversesqrt(len);
         }`,
       );
   };

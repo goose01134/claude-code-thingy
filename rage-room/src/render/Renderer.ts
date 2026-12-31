@@ -20,9 +20,11 @@ import {
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
+  type ShaderMaterial,
   type SpotLight,
   type Texture,
   Uniform,
+  UnsignedByteType,
   Vector3,
   WebGLCubeRenderTarget,
   WebGLRenderer,
@@ -31,6 +33,7 @@ import {
 import { N8AOPostPass } from 'n8ao';
 import { clamp, damp } from '../core/mathx.ts';
 import type { Quality } from '../core/Settings.ts';
+import { scrubMaterials } from './scrub.ts';
 
 export type Preset = Exclude<Quality, 'auto'>;
 
@@ -82,7 +85,7 @@ vec3 tone(vec3 c) {
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  vec3 c = max(inputColor.rgb, 0.0) * uExposure + uFlash;
+  vec3 c = scrub(inputColor.rgb) * uExposure + uFlash;
   vec2 q = uv - 0.5;
   float r2 = dot(q, q);
   c *= 1.0 - r2 * 0.62;
@@ -158,10 +161,18 @@ export class GameRenderer {
   private pulse = 0;
   slow = 0;
   exposure = 1.3;
+  /**
+   * 0 is the normal picture. If it comes out black, 1 goes without baked reflections and
+   * glow, and 2 also uses plain 8-bit buffers.
+   */
+  backup = 0;
+  private dark = 0;
+  private looks = 0;
   fade = 1;
   private env: Texture | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
+    scrubMaterials();
     this.gl = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -187,9 +198,9 @@ export class GameRenderer {
   }
 
   private build(): EffectComposer {
-    const def = PRESETS[this.preset];
+    const def = this.def;
     const c = new EffectComposer(this.gl, {
-      frameBufferType: HalfFloatType,
+      frameBufferType: this.backup > 1 ? UnsignedByteType : HalfFloatType,
       multisampling: def.msaa,
       stencilBuffer: false,
     });
@@ -218,13 +229,21 @@ export class GameRenderer {
           levels: 6,
         })
       : null;
+    if (this.bloom) {
+      // Bloom reads the scene through this pass, so nothing broken gets past it to be blurred.
+      const m = this.bloom.luminancePass.fullscreenMaterial as ShaderMaterial;
+      const clean = m.fragmentShader.replace(/(vec4 texel ?= ?texture2D\([^;]*;)/, '$1 texel.rgb = scrub(texel.rgb);');
+      if (!clean.includes('texel.rgb = scrub')) console.warn('Bloom shader changed; bad pixels are not filtered.');
+      m.fragmentShader = clean;
+    }
     c.addPass(this.bloom ? new EffectPass(this.camera, this.bloom, this.grade) : new EffectPass(this.camera, this.grade));
     if (def.smaa && !def.msaa) c.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM })));
     return c;
   }
 
   get def(): PresetDef {
-    return PRESETS[this.preset];
+    const d = PRESETS[this.preset];
+    return this.backup ? { ...d, ao: 'off', bloom: false, msaa: 0 } : d;
   }
 
   setPreset(p: Preset): void {
@@ -370,9 +389,45 @@ export class GameRenderer {
     u.get('uClock')!.value = time % 10;
     u.get('uFade')!.value = this.fade;
     this.composer.render(dt);
+    this.inspect();
+  }
+
+  /** Check the picture again, e.g. because the view has just changed completely. */
+  recheck(): void {
+    this.looks = 0;
+  }
+
+  /** Looks at a few spots of the finished frame, and simplifies the picture if it is black. */
+  private inspect(): void {
+    if (this.backup > 1 || this.fade < 1 || this.exposure < 1) return;
+    // Reading pixels back stalls the graphics chip, so stop once the picture has proved fine.
+    if ((this.looks >= 24 && !this.dark) || this.frame % 12) return;
+    this.looks++;
+    const g = this.gl.getContext();
+    this.gl.setRenderTarget(null);
+    const [w, h] = [g.drawingBufferWidth, g.drawingBufferHeight];
+    let top = 0;
+    for (let i = 0; i < 9; i++) {
+      const x = Math.floor(w * (0.2 + 0.3 * (i % 3)));
+      const y = Math.floor(h * (0.2 + 0.3 * Math.floor(i / 3)));
+      g.readPixels(x, y, 4, 4, g.RGBA, g.UNSIGNED_BYTE, _spot);
+      for (let k = 0; k < _spot.length; k++) if (k % 4 !== 3) top = Math.max(top, _spot[k]!);
+    }
+    this.dark = top < 14 ? this.dark + 1 : 0;
+    if (this.dark < 8) return;
+    this.dark = this.looks = 0;
+    this.backup++;
+    console.warn(`The picture was black; trying backup ${this.backup}.`);
+    this.scene.environment = null;
+    this.composer.dispose();
+    this.composer = this.build();
+    this.applyShadows();
+    this.resize(this.width, this.height);
   }
 
   get stats(): { calls: number; triangles: number } {
     return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
   }
 }
+
+const _spot = new Uint8Array(4 * 4 * 4);

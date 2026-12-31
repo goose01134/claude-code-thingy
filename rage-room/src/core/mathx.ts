@@ -21,6 +21,18 @@ export const smoothstep = (a: number, b: number, v: number): number => smooth((v
 export const damp = (a: number, b: number, rate: number, dt: number): number =>
   a + (b - a) * (1 - Math.exp(-rate * dt));
 
+/** Steps `x` towards `target` and stops exactly on it. */
+export function approach(x: number, target: number, step: number): number {
+  return x < target ? Math.min(target, x + step) : Math.max(target, x - step);
+}
+
+/** Moves a pose from `fromPos`/`fromQuat` (at 0) back to where it already is (at 1). */
+export function blendFrom(pos: Vector3, quat: Quaternion, fromPos: Vector3, fromQuat: Quaternion, t: number): void {
+  pos.lerpVectors(fromPos, pos, t);
+  // Not slerpQuaternions(from, quat, t): it overwrites `quat` before reading it.
+  quat.slerp(fromQuat, 1 - t);
+}
+
 export function dampVec(a: Vector3, b: Vector3, rate: number, dt: number): Vector3 {
   const k = 1 - Math.exp(-rate * dt);
   a.x += (b.x - a.x) * k;

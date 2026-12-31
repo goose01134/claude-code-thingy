@@ -54,7 +54,7 @@ export class Perf {
       triangles > 1e6 ? `${(triangles / 1e6).toFixed(2)} M` : `${Math.round(triangles / 1000)} k`,
       `${s.world.activeCount} of ${s.world.movers.size}`,
       `${s.props.wholeCount} + ${s.props.looseCount} pieces`,
-      `${r.preset}, ${Math.round(w)} × ${Math.round(hh)}`,
+      `${r.preset}, ${Math.round(w)} × ${Math.round(hh)}${r.backup ? `, backup ${r.backup}` : ''}`,
     ];
     v.forEach((t, i) => text(this.cells[i]!, t));
     const g = this.graph.getContext('2d')!;

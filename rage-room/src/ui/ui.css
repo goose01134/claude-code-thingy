@@ -398,6 +398,14 @@ kbd .icon { width: 1.4em; height: 1.4em; }
 .touch .keys button.hot { background: rgba(179, 38, 30, 0.8); }
 .touch .top { position: absolute; right: 1em; top: 1em; display: flex; gap: 0.5em; }
 .touch .top button { width: 4.6em; height: 2.4em; border-radius: 0.3em; }
+/* Held upright: the top row of buttons needs the full width, so notes go under it. */
+@media (max-aspect-ratio: 1/1) {
+  .hud.touching .sticky, .hud.touching .task { top: 4.4em; }
+  .hud.touching .bill { right: 1em; top: 3.9em; }
+  .hud.touching .bill:not(.on) { visibility: hidden; }
+  .hud.touching .corner { right: 1em; bottom: 11.4em; }
+  .hud.touching .captions { bottom: 11.4em; }
+}
 .touch .build { top: 4em; display: none; }
 .touch .build.on { display: flex; }
 .hud.touching .strip { display: none; }
