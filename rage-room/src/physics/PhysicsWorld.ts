@@ -325,6 +325,7 @@ export class PhysicsWorld {
   removeBody(b: PhysBody): void {
     if (b.removed) return;
     b.removed = true;
+    for (const l of [...b.links]) l.destroy();
     this.movers.delete(b);
     this.movedLastStep.delete(b);
     this.bodies.RemoveBody(b.id);

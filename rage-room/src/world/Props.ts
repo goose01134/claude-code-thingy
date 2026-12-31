@@ -1,4 +1,4 @@
-import { BatchedMesh, type BufferGeometry, Color, Group, Matrix4, type MeshStandardMaterial, Quaternion, Euler, type Texture, Vector3 } from 'three';
+import { BatchedMesh, type BufferGeometry, Color, Group, Matrix4, type MeshStandardMaterial, Quaternion, Euler, type Texture, Vector3, Vector4 } from 'three';
 import { clamp, rng } from '../core/mathx.ts';
 import type { Jolt } from '../physics/jolt.ts';
 import type { BodyOwner, PhysBody } from '../physics/PhysBody.ts';
@@ -39,6 +39,7 @@ const _q = new Quaternion();
 const _m = new Matrix4();
 const _s = new Vector3();
 const _c = new Color();
+const _rgba = new Vector4();
 const ONE = new Vector3(1, 1, 1);
 
 /** One object in the world. Fragments are props too, so they can be picked up and thrown. */
@@ -56,6 +57,8 @@ export class Prop implements BodyOwner {
   /** On a hook: fixed in place until touched. */
   hung = false;
   tint = '#ffffff';
+  /** Drawn in front of the world, for things in the player's hands. */
+  near = false;
   age = 0;
   dying = -1;
   removed = false;
@@ -343,14 +346,9 @@ export class PropSystem {
     body.owner = p;
     p.tint = o.tint ?? '#ffffff';
     p.loose = !!o.loose || !m.def;
-    if (m.solid >= 0) {
-      p.solidId = this.solid.addInstance(m.solid);
-      this.solid.setColorAt(p.solidId, _c.set(p.tint));
-    }
-    if (m.clear >= 0) {
-      p.clearId = this.clear.addInstance(m.clear);
-      this.clear.setColorAt(p.clearId, _c.set(p.tint));
-    }
+    if (m.solid >= 0) p.solidId = this.solid.addInstance(m.solid);
+    if (m.clear >= 0) p.clearId = this.clear.addInstance(m.clear);
+    this.paint(p);
     if (o.velocity) body.setVelocity(o.velocity);
     if (o.frozen) this.freeze(p, true);
     this.list.add(p);
@@ -553,8 +551,21 @@ export class PropSystem {
 
   setTint(p: Prop, tint: string): void {
     p.tint = tint;
-    if (p.solidId >= 0) this.solid.setColorAt(p.solidId, _c.set(tint));
-    if (p.clearId >= 0) this.clear.setColorAt(p.clearId, _c.set(tint));
+    this.paint(p);
+  }
+
+  setNear(p: Prop, near: boolean): void {
+    if (p.near === near || p.removed) return;
+    p.near = near;
+    this.paint(p);
+  }
+
+  /** Instance colour; the alpha channel tells the shader what is in the player's hands. */
+  private paint(p: Prop): void {
+    _c.set(p.tint);
+    _rgba.set(_c.r, _c.g, _c.b, p.near ? 2 : 1);
+    if (p.solidId >= 0) this.solid.setColorAt(p.solidId, _rgba);
+    if (p.clearId >= 0) this.clear.setColorAt(p.clearId, _rgba);
   }
 
   render(alpha: number, time: number): void {

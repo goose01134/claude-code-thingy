@@ -18,6 +18,8 @@ export class Joint {
     this.c = J.castObject(c, J.TwoBodyConstraint);
     this.c.AddRef();
     world.system.AddConstraint(this.c);
+    a.links.add(this);
+    b?.links.add(this);
     a.wake();
     b?.wake();
   }
@@ -25,6 +27,8 @@ export class Joint {
   destroy(): void {
     if (!this.alive) return;
     this.alive = false;
+    this.a.links.delete(this);
+    this.b?.links.delete(this);
     this.world.system.RemoveConstraint(this.c);
     this.c.Release();
     if (!this.a.removed) this.a.wake();

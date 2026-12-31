@@ -25,6 +25,8 @@ export class PhysBody {
   tag = 0;
   removed = false;
   active = false;
+  /** Constraints attached to this body. They must go before the body does. */
+  readonly links = new Set<{ destroy(): void }>();
 
   readonly pos = new Vector3();
   readonly quat = new Quaternion();

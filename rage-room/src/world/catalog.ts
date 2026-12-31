@@ -521,6 +521,7 @@ add({
   tough: 900,
   spray: ['glass', 'sparks', 'sparks', 'plastic'],
   spill: [{ id: 'can', count: 14 }],
+  use: 'vend',
   parts: [
     part([0, 0.93, -0.04], 120, 'metal', [{ k: 'box', h: [0.46, 0.92, 0.35] }], (g) => {
       g.box(0, 0, 0, 0.92, 1.84, 0.7, { ...paint('#a5291f', 0.36), bevel: 0.02 });
@@ -1515,6 +1516,26 @@ add({
       shards: () => crackBox(0.555, 1.1, 0.006, { count: 26, seed: 77, radial: true, skin: GLASS }),
       brittle: true,
       clearShards: true,
+    }),
+  ],
+});
+
+add({
+  id: 'wreckingBall',
+  label: 'Restructuring ball',
+  note: 'Two hundred and twenty kilos of change management.',
+  group: 'Hazards',
+  price: 0,
+  fixture: true,
+  linearDamping: 0.012,
+  angularDamping: 0.25,
+  parts: [
+    part([0, 0, 0], 220, 'metal', [{ k: 'ball', r: 0.41 }, { k: 'cyl', hh: 0.07, r: 0.09, at: [0, 0.44, 0] }], (g) => {
+      const S: Skin = { color: '#3c4144', rough: 0.42, metal: 0.85, pat: Pat.Brushed };
+      g.ball(0, 0, 0, 0.41, 44, S);
+      g.lathe(0, 0, 0, [[0.412, -0.055], [0.417, -0.045], [0.417, 0.045], [0.412, 0.055]], 44, paint('#d99e22', 0.4));
+      g.cyl(0, 0.43, 0, 0.1, 0.085, 0.12, 20, S);
+      g.lathe(0, 0.52, 0, [[0.028, -0.018], [0.046, 0], [0.028, 0.018], [0.01, 0], [0.028, -0.018]], 16, { ...S, rot: [Math.PI / 2, 0, 0] });
     }),
   ],
 });

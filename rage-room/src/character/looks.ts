@@ -29,8 +29,6 @@ export interface Look {
   belt?: string;
   shoes: string;
   soles: string;
-  /** Voice: base pitch in Hz and how gravelly it is. Null = never speaks. */
-  voice: { pitch: number; rasp: number; formant: number } | null;
 }
 
 /**
@@ -57,7 +55,6 @@ export const LOOKS: Look[] = [
     belt: '#2a1c14',
     shoes: '#4a2c1a',
     soles: '#1a120c',
-    voice: { pitch: 128, rasp: 0.25, formant: 1 },
   },
   {
     id: 'brenda',
@@ -78,7 +75,6 @@ export const LOOKS: Look[] = [
     pants: '#2c2a33',
     shoes: '#201c22',
     soles: '#0e0d10',
-    voice: { pitch: 216, rasp: 0.08, formant: 1.18 },
   },
   {
     id: 'chad',
@@ -98,7 +94,6 @@ export const LOOKS: Look[] = [
     belt: '#5a3a22',
     shoes: '#e9e6df',
     soles: '#c8543a',
-    voice: { pitch: 118, rasp: 0.12, formant: 0.96 },
   },
   {
     id: 'kyle',
@@ -116,7 +111,6 @@ export const LOOKS: Look[] = [
     pants: '#3d5270',
     shoes: '#b8322c',
     soles: '#efeae0',
-    voice: { pitch: 172, rasp: 0.18, formant: 1.1 },
   },
   {
     id: 'sterling',
@@ -137,7 +131,6 @@ export const LOOKS: Look[] = [
     belt: '#14100e',
     shoes: '#17120f',
     soles: '#080706',
-    voice: { pitch: 92, rasp: 0.4, formant: 0.9 },
   },
   {
     id: 'marcel',
@@ -157,7 +150,6 @@ export const LOOKS: Look[] = [
     pants: '#1c1a1f',
     shoes: '#141216',
     soles: '#050505',
-    voice: null,
   },
   {
     id: 'dolores',
@@ -178,7 +170,6 @@ export const LOOKS: Look[] = [
     belt: '#3a2c20',
     shoes: '#5b4327',
     soles: '#1d1610',
-    voice: { pitch: 190, rasp: 0.3, formant: 1.08 },
   },
   {
     id: 'dummy',
@@ -196,7 +187,6 @@ export const LOOKS: Look[] = [
     pants: '#e2b331',
     shoes: '#1b1a18',
     soles: '#0c0b0b',
-    voice: { pitch: 150, rasp: 0.9, formant: 0.8 },
   },
 ];
 

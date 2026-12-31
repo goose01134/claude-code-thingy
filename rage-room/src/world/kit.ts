@@ -77,8 +77,10 @@ export interface PropDef {
   boom?: { power: number; radius: number; kind: 'fire' | 'foam' };
   /** Loose things released on breaking. */
   spill?: { id: string; count: number }[];
-  use?: 'radio' | 'print' | 'spray' | 'squeak' | 'sit';
+  use?: 'radio' | 'print' | 'spray' | 'squeak' | 'vend';
   sound?: 'pan' | 'piano' | 'squeak' | 'guitar' | 'pin';
+  /** Part of the building: not offered in the object menu. */
+  fixture?: boolean;
 }
 
 // ---------------------------------------------------------------------- skins

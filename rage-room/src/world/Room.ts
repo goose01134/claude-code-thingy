@@ -33,6 +33,14 @@ const HX = HALL.w / 2;
 const HZ = HALL.d / 2;
 export const MEZZ = { y: 2.75, front: -4.4, x0: -HX, x1: 6, gap: 1.35 } as const;
 export const LAUNCH_PAD = new Vector3(3.0, 0, -2.6);
+/** The wrecking ball hangs over the target painted in the middle of the floor. */
+export const PENDULUM = { pivot: new Vector3(0, 5.86, 0), length: 4.55, parked: -1.19 } as const;
+export const FAN = new Vector3(HX - 0.06, 4.5, 3.0);
+/** Control posts: position, heading and the sign on the front. */
+export const POSTS = [
+  { id: 'ball', x: 2.35, z: 2.75, yaw: 0.35, sign: 'postBall' },
+  { id: 'eject', x: 4.05, z: -1.62, yaw: 0.5, sign: 'postEject' },
+] as const;
 /** Where each rack bay starts along Z, and shelf heights. */
 export const RACK = { x: -9.35, depth: 1.05, bay: 2.7, z0: -3.7, bays: 3, levels: [0.16, 1.5, 2.8] } as const;
 export const BENCH = { x: 6.6, z: 6.95, w: 4.2, h: 0.92, d: 0.8 } as const;
@@ -93,6 +101,7 @@ export class Room {
     this.services();
     this.signs();
     this.workbench();
+    this.controls();
 
     const mesh = new Mesh(this.g.build(), this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -403,7 +412,8 @@ export class Room {
     this.g.box(x1, 0.025, (z - HZ) / 2, 0.1, 0.05, z + HZ, fr);
     // Carpet, because this is where the difficult conversations happen.
     this.g.box((x0 + x1) / 2, 0.006, (z - HZ) / 2, w, 0.012, z + HZ - 0.06, { color: '#5b6d7a', rough: 0.98, pat: Pat.Fabric, uv: 'world', bevel: 0 });
-    this.sign('quiet', x1 - 0.9, 2.58, z + 0.058, 1.35, 0.31, 0);
+    // On the front of the mezzanine beam, where it can be read before entering.
+    this.sign('quiet', x1 - 0.9, MEZZ.y - 0.22, MEZZ.front + 0.004, 1.42, 0.325, 0);
   }
 
   // ------------------------------------------------------------------ services
@@ -435,9 +445,6 @@ export class Room {
     g.tube([[7.05, 4.94, -4], [7.0, 4.95, 0], [7.08, 4.94, 3.6]], 0.03, 8, { color: '#26282b', rough: 0.7 }, 6);
     // Wall fan in the east gable.
     g.lathe(HX - 0.08, 4.5, 3.0, [[0.62, -0.09], [0.7, -0.09], [0.7, 0.09], [0.62, 0.09], [0.62, -0.09]], 32, { ...zinc, rot: [0, 0, Math.PI / 2] });
-    for (let i = 0; i < 6; i++) {
-      g.box(HX - 0.06, 4.5, 3.0, 0.012, 1.2, 0.19, { color: C.dark, rough: 0.5, metal: 0.4, rot: [(i * Math.PI) / 6, 0, 0] });
-    }
     // Sprinkler heads, never once activated.
     for (const z of [5, 2.5, 0]) g.cyl(HX - 1.6, 5.52, z, 0.02, 0.05, 0.1, 10, { color: '#c9a65a', rough: 0.3, metal: 1 });
   }
@@ -452,6 +459,26 @@ export class Room {
     for (let i = 0; i < 34; i++) for (let j = 0; j < 10; j++) this.g.quad(x - w / 2 + 0.13 + i * 0.12, 1.26 + j * 0.125, HZ - 0.0715, 0.013, 0.013, { color: '#2a1d10', rough: 1, rot: [0, Math.PI, 0] });
   }
 
+  /** Posts for the big red buttons, and the trolley the ball hangs from. */
+  private controls(): void {
+    const g = this.g;
+    const body: Skin = { color: C.yellow, rough: 0.42, metal: 0.1, pat: Pat.Painted };
+    const dark: Skin = { color: C.dark, rough: 0.5, metal: 0.3, pat: Pat.Painted };
+    for (const p of POSTS) {
+      g.at(p.x, 0, p.z, p.yaw);
+      g.box(0, 0.015, 0, 0.42, 0.03, 0.42, { color: C.steel, rough: 0.45, metal: 0.7, pat: Pat.Brushed });
+      g.box(0, 0.46, 0, 0.17, 0.9, 0.17, dark);
+      g.box(0, 1.0, 0.0, 0.38, 0.27, 0.26, { ...body, rot: [-0.42, 0, 0], bevel: 0.02 });
+      g.quad(0, 0.955, 0.126, 0.34, 0.12, { color: '#ffffff', rough: 0.5, pat: Pat.Atlas, rect: this.atlas.rect(p.sign), rot: [-0.42, 0, 0] });
+      for (const s of [-1, 1]) g.rod([s * 0.205, 0.98, 0.02], [s * 0.205, 1.17, -0.03], 0.012, 8, body);
+      g.origin();
+    }
+    const { pivot } = PENDULUM;
+    g.box(pivot.x, HALL.h - 0.05, 0, 0.16, 0.1, 3.9, { color: C.steel, rough: 0.5, metal: 0.6, pat: Pat.Brushed });
+    g.box(pivot.x, pivot.y + 0.07, 0, 0.34, 0.16, 0.44, body);
+    for (const s of [-1, 1]) g.cyl(pivot.x + s * 0.14, pivot.y + 0.17, 0, 0.05, 0.05, 0.03, 14, { ...dark, rot: [0, 0, Math.PI / 2] });
+  }
+
   // --------------------------------------------------------------------- signs
 
   private signs(): void {
@@ -461,7 +488,6 @@ export class Room {
     this.sign('banner', -5.55, MEZZ.y + 0.62, MEZZ.front + 0.0, 5.9, 0.92, N);
     this.g.box(-5.55, MEZZ.y + 0.62, MEZZ.front - 0.012, 5.98, 1.0, 0.012, { color: '#d9d2c2', rough: 0.8, pat: Pat.Fabric });
     this.sign('caution1', 3.6, MEZZ.y + 0.6, MEZZ.front + 0.005, 0.86, 0.62, N);
-    this.sign('poster1', 7.4, 2.05, HZ * -1 + 0.03 + 0, 0.001, 0.001, N);
     const P = [0.79, 1.12] as const;
     this.sign('poster1', HX - 0.02, 2.35, 6.2, ...P, E);
     this.sign('poster2', HX - 0.02, 2.35, 5.15, ...P, E);

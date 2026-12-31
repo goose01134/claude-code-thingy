@@ -18,6 +18,7 @@ export class Tether {
   private readonly lin: Jolt.MotorSettings[] = [];
   private readonly ang: Jolt.MotorSettings[] = [];
   private on = false;
+  private alive = true;
   private linOn = [false, false, false];
   private angOn = false;
 
@@ -54,6 +55,7 @@ export class Tether {
     }
     world.system.AddConstraint(this.c);
     this.c.SetEnabled(false);
+    body.links.add(this);
   }
 
   get enabled(): boolean {
@@ -61,7 +63,7 @@ export class Tether {
   }
 
   setEnabled(on: boolean): void {
-    if (on === this.on) return;
+    if (on === this.on || !this.alive) return;
     this.on = on;
     this.c.SetEnabled(on);
     if (on) this.body.wake();
@@ -116,6 +118,7 @@ export class Tether {
   }
 
   setTarget(pos: Vector3, rot?: Quaternion): void {
+    if (!this.alive) return;
     this.c.SetTargetPositionCS(this.world.v(pos));
     if (rot) this.c.SetTargetOrientationCS(this.world.q(rot));
   }
@@ -127,6 +130,9 @@ export class Tether {
   }
 
   destroy(): void {
+    if (!this.alive) return;
+    this.alive = this.on = false;
+    this.body.links.delete(this);
     this.world.system.RemoveConstraint(this.c);
     this.c.Release();
   }

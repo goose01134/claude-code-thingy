@@ -356,6 +356,17 @@ function drawRoomSigns(a: Atlas): void {
       g.fill();
     }),
   );
+  const post = (name: string, title: string, sub: string): void => {
+    a.add(name, 340, 120, (g, w, h) => {
+      g.fillStyle = PAPER;
+      g.fillRect(0, 0, w, h);
+      stripes(g, 0, h - 16, w, 16, 14, INK, MUSTARD);
+      text(g, title, w / 2, 40, 52, RED, { max: w - 24 });
+      text(g, sub, w / 2, 80, 25, INK, { weight: 600, max: w - 24 });
+    });
+  };
+  post('postBall', 'RESTRUCTURING', 'Press once per department');
+  post('postEject', 'FAST-TRACK EXIT', 'Stand on plate. Trust us.');
   a.add('rackload', 420, 80, (g, w, h) => {
     g.fillStyle = PAPER;
     g.fillRect(0, 0, w, h);

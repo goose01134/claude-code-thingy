@@ -244,6 +244,13 @@ export function createSurfaceMaterial(o: SurfaceOptions): MeshStandardMaterial &
       .replace(
         '#include <project_vertex>',
         /* glsl */ `#include <project_vertex>
+        #ifdef USE_BATCHING_COLOR
+          // Whatever the player is wielding is drawn in front, so it never pokes through a wall.
+          if (vColor.a > 1.5) {
+            gl_Position.z = mix(gl_Position.z, -gl_Position.w, 0.9);
+            vColor.a = 1.0;
+          }
+        #endif
         vMat = aMat;
         vMetre = uv;
         vec4 wp4 = vec4(transformed, 1.0);
