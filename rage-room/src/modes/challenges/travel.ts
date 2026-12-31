@@ -8,7 +8,7 @@ export const travel: ChallengeDef = {
   hint: 'Stack a few charges at someone\'s feet, or stand them next to a barrel. Throwing by hand is economy class.',
   time: 75,
   unit: 'metres',
-  medals: [5, 8, 11],
+  medals: [6, 9, 12],
   gadgets: ['glove', 'charge'],
   start: [0, 5, 0],
   setup(k) {

@@ -56,7 +56,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   resetRoom: 'Reset room',
   freeze: 'Freeze object (Creative)',
   duplicate: 'Copy object (Creative)',
-  remove: 'Delete object (Creative)',
+  remove: 'Clear up a gadget, or delete (Creative)',
 };
 
 export interface SettingsData {

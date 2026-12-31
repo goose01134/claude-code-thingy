@@ -177,7 +177,8 @@ export class Brain {
       return severity;
     }
     const steady = this.doll.tuning.balance;
-    if (this.daze >= 1 || (isHead && severity > 1.25)) this.knockOut();
+    const lights = isHead ? 1.25 : isTorso ? 1.75 : 2.5;
+    if (this.daze >= 1 || severity > lights) this.knockOut();
     else if (this.state === 'stand' && severity > (isLeg ? 0.85 : 1.05) * (0.4 + 0.6 * steady)) this.fall();
     else if (this.state === 'rise' && severity > 0.25) this.fall();
     else if (this.state === 'down') this.timer = Math.max(this.timer, 0.6 + severity * 1.5);

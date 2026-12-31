@@ -78,6 +78,7 @@ export class CreativeMode implements Mode {
   }
 
   private remove(): void {
+    if (this.game.gadgets.sweep()) return;
     const { hands, props, staff, sound, fx } = this.game.s;
     const { prop, who } = this.target();
     if (prop && !prop.def?.fixture) {

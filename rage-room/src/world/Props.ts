@@ -67,6 +67,10 @@ export class Prop implements BodyOwner {
   readonly blowAt = new Vector3();
   readonly blowDir = new Vector3();
   lastTouch = -99;
+  /** When the player threw it, until it hurts somebody. */
+  thrown = -99;
+  /** Which way it was thrown. */
+  readonly heading = new Vector3();
   /** Seconds since a fuse was lit, or -1. */
   fuse = -1;
   private drawn = false;

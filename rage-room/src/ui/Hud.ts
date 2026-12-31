@@ -59,6 +59,11 @@ export class Hud {
   private stickyOn = false;
   readonly count = h('div', 'count');
   private readonly strip = h('div', 'strip');
+  /** Bottom right corner: how the tool in hand works, then the performance panel. */
+  readonly corner = h('div', 'corner');
+  private readonly tool = h('div', 'tool');
+  private toolKey = '';
+  private toolTime = 0;
 
   constructor(game: Game, ledger: Ledger) {
     this.game = game;
@@ -78,6 +83,7 @@ export class Hud {
       this.slots.push(d);
       this.belt.append(d);
     }
+    this.corner.append(this.tool);
     this.bill.append(h('div', 'sum', h('span', '', 'Damages'), this.sum), this.list);
     for (let i = 0; i < BUBBLES; i++) {
       const b = h('div', 'bubble');
@@ -105,6 +111,7 @@ export class Hud {
       this.sticky,
       this.count,
       this.strip,
+      this.corner,
       this.clickMe,
     );
 
@@ -209,7 +216,8 @@ export class Hud {
     add('grab', 'Pick something up ', cap(s, 'secondary'));
     add('throw', 'Throw it ', cap(s, 'primary'));
     add('button', 'Press a big red button ', cap(s, 'interact'));
-    add('gadget', 'Try a gadget ', h('kbd', '', '1'), ' to ', h('kbd', '', '5'));
+    if (this.game.s.input.touch) add('gadget', 'Try a gadget ', cap(s, 'wheel'));
+    else add('gadget', 'Try a gadget ', h('kbd', '', '1'), ' to ', h('kbd', '', '5'));
     add('menu', 'Order more things ', cap(s, 'spawnMenu'));
     this.sticky.append(h('b', '', 'First day checklist'), h('ul', '', ...this.steps.map((x) => x.el)));
     this.stickyOn = this.steps.some((x) => !x.done);
@@ -278,6 +286,7 @@ export class Hud {
     toggle(this.clickMe, 'on', phase === 'play' && !input.locked && !input.dragLook && !input.touch);
     toggle(this.slow, 'on', clock.slowmo && live);
 
+    this.toolHint(real);
     this.beltTime -= real;
     toggle(this.belt, 'on', this.beltTime > 0);
 
@@ -293,6 +302,23 @@ export class Hud {
       r.age += real;
       if (r.age > 3.5) toggle(r.el, 'old', true);
     }
+  }
+
+  private toolHint(real: number): void {
+    const { hands, settings } = this.game.s;
+    const g = hands.hold ? null : hands.gadget;
+    const key = g ? `${g.id}|${g.sweep ?? ''}` : '';
+    this.toolTime -= real;
+    if (key !== this.toolKey) {
+      this.toolKey = key;
+      this.toolTime = 7;
+      if (g) {
+        const row = (k: Parameters<typeof cap>[1], label: string): HTMLElement => h('span', '', label, cap(settings, k));
+        this.tool.replaceChildren(h('b', '', g.label), row('primary', g.primary), row('secondary', g.secondary), ...(g.sweep ? [row('remove', g.sweep)] : []));
+      }
+    }
+    toggle(this.tool, 'on', !!g);
+    toggle(this.tool, 'faint', this.toolTime < 0);
   }
 
   private reticle(): void {

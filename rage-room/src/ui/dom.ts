@@ -77,8 +77,29 @@ export function icon(name: IconName, cls = 'icon'): SVGSVGElement {
   return svg(name === 'logo' ? '0 0 52 52' : name === 'tick' ? '0 0 32 27' : '0 0 32 32', ICONS[name], cls);
 }
 
-/** A key cap, or a little mouse for mouse buttons. */
+/** What the on-screen buttons are called, for hints on phones and tablets. */
+const THUMBS: Record<string, string> = {
+  primary: 'Hit',
+  secondary: 'Grab',
+  interact: 'Use',
+  kick: 'Kick',
+  jump: 'Jump',
+  wheel: 'Tool',
+  slowmo: 'Slow',
+  reset: 'Help',
+  spawnMenu: 'Objects',
+  freeze: 'Freeze',
+  duplicate: 'Copy',
+  remove: 'Delete',
+};
+let thumbs = false;
+export function useThumbs(on: boolean): void {
+  thumbs = on;
+}
+
+/** A key cap, a little mouse for mouse buttons, or the name of a button on a touch screen. */
 export function cap(settings: Settings, key: Action | 'primary' | 'secondary' | 'wheel' | string): HTMLElement {
+  if (thumbs && THUMBS[key]) return h('kbd', 'thumb', THUMBS[key]);
   if (key === 'primary') return h('kbd', 'mouse', icon('lmb'));
   if (key === 'secondary') return h('kbd', 'mouse', icon('rmb'));
   if (key === 'wheel') return h('kbd', 'mouse', icon('wheel'));

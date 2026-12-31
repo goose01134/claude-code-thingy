@@ -25,16 +25,16 @@ export const strike: ChallengeDef = {
     const pins: { p: Prop; at: Vector3; down: boolean }[] = [];
     for (let r = 0; r < 4; r++) {
       for (let i = 0; i <= r; i++) {
-        const p = k.s.props.stand('pin', (i - r / 2) * 0.36, 0, -0.55 - r * 0.31, 0, { asleep: true });
+        const p = k.s.props.stand('pin', (i - r / 2) * 0.255, 0, -0.55 - r * 0.225, 0, { asleep: true });
         pins.push({ p, at: p.body.pos.clone(), down: false });
       }
     }
     const staff: { c: Character; down: boolean }[] = (
       [
-        ['chad', -1.25, -1.75, 0.25],
-        ['gary', -0.45, -2.25, 0.05],
-        ['kyle', 0.45, -2.25, -0.05],
-        ['brenda', 1.25, -1.75, -0.25],
+        ['chad', -1.0, -1.7, 0.25],
+        ['gary', -0.36, -2.05, 0.05],
+        ['kyle', 0.36, -2.05, -0.05],
+        ['brenda', 1.0, -1.7, -0.25],
       ] as const
     ).map(([id, x, z, yaw]) => {
       const c = k.hire(id, x, z, yaw);

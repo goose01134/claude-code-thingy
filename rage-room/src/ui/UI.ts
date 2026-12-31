@@ -10,7 +10,7 @@ import { Chalk } from '../world/Chalk.ts';
 import type { Prop } from '../world/Props.ts';
 import { type BoardActions, Boards, type ModeId } from './Boards.ts';
 import { Catalog } from './Catalog.ts';
-import { btn, h, replay } from './dom.ts';
+import { btn, h, replay, useThumbs } from './dom.ts';
 import { Hud } from './Hud.ts';
 import { Perf } from './Perf.ts';
 import { SettingsPanel } from './SettingsPanel.ts';
@@ -51,6 +51,7 @@ export class UI implements BoardActions {
     this.game = game;
     this.root = root;
     const { s } = game;
+    useThumbs(s.input.touch);
     this.ledger = new Ledger(s.bus, s.world, s.staff);
     this.hud = new Hud(game, this.ledger);
     this.thumbs = new Thumbs(s);
@@ -64,7 +65,8 @@ export class UI implements BoardActions {
       game.through(() => this.layouts.load(i, game));
     };
     this.boards = new Boards(this, s.settings, this.records, this.ledger);
-    this.hud.el.append(this.task.el, this.perf.el);
+    this.hud.el.append(this.task.el);
+    this.hud.corner.append(this.perf.el);
     root.append(this.touch.el, this.hud.el);
     this.hud.el.classList.toggle('touching', s.input.touch);
 
@@ -74,6 +76,10 @@ export class UI implements BoardActions {
     game.onMenuStep = (dt) => this.attract(dt);
     game.onNote = (t) => this.hud.note(t);
     this.listen();
+  }
+
+  get onTouch(): boolean {
+    return this.game.s.input.touch;
   }
 
   // ---------------------------------------------------------------------- wiring

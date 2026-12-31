@@ -30,6 +30,8 @@ export interface Blow {
 
 /** How long after touching something the player still gets the credit. */
 const CREDIT = 5;
+/** Seconds a throw stays dangerous. */
+const THROWN = 2.5;
 
 /**
  * Turns blows, crashes and explosions into momentum, injuries, breakage, sound and
@@ -88,7 +90,7 @@ export class Combat {
       const severity = who.takeHit({ bone: b.body.tag, point: b.at, dir: b.dir, impulse: b.impulse, source: b.source, hardness: hard }, true);
       this.bleed(who, b.body.tag, b.at, b.dir, severity);
       this.sound.blow(b.at, severity, b.with);
-      who.flash(clamp01(0.25 + severity * 0.6));
+      who.flash(Math.min(0.55, 0.12 + severity * 0.4));
       this.bus.emit('hit', { who, bone: b.body.tag, severity, source: b.source, impulse: b.impulse, at: b.at.clone(), byPlayer: b.byPlayer });
       return severity;
     }
@@ -176,10 +178,14 @@ export class Combat {
   private crash(who: Character, c: Contact, part: PhysBody, other: PhysBody, sign: number): void {
     if (other === this.swinging || other.owner?.kind === 'player') return;
     const bone = part.tag;
-    const speed = c.speed;
+    let speed = c.speed;
     if (speed < 1.1) return;
     const other2 = characterOf(other);
     const prop = propOf(other);
+    // Something the player threw, on its first meeting with a person.
+    const thrown = prop !== null && this.world.time - prop.thrown < THROWN && Math.hypot(speed, c.slide) > 4;
+    // A quarter of a tonne does not do glancing blows.
+    if (thrown || (prop && other.mass > 120)) speed = Math.hypot(speed, c.slide * 0.5);
     const p = clamp01(speed / 9);
     this.sound.body(c.point, p, other.surface);
     if (speed < 2.3) return;
@@ -195,6 +201,18 @@ export class Combat {
       j = ((m * linked) / (m + linked)) * speed * 1.25;
     }
     const hardness = SURFACES[other.surface].hardness;
+    if (thrown) {
+      // By momentum, on a curve: a mug makes people blink, a bowling ball sits
+      // them down, a desk ends the meeting. Honest physics alone is far too polite.
+      const blow = (bone === Bone.Head ? 32 : 27) * (other.mass * speed) ** 0.45;
+      prop.thrown = -99;
+      if (blow > j) {
+        _dir.multiplyScalar(0.35).addScaledVector(prop.heading, 0.65).normalize();
+        who.doll.strike(bone, _dir, (blow - j) * 0.8, c.point);
+        j = blow;
+      }
+      who.flash(Math.min(0.55, j / 340));
+    }
     const byPlayer = this.credited(other) || this.world.time - who.lastTouch < CREDIT;
     if (prop && this.credited(other)) who.lastTouch = this.world.time;
     if (other2 && this.world.time - other2.lastTouch < CREDIT) who.lastTouch = this.world.time;

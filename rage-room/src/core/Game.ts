@@ -438,6 +438,7 @@ export class Game {
       this.setPhase('browse');
       return;
     }
+    if (input.pressed('remove') && this.mode?.id !== 'creative') this.gadgets.sweep();
     for (let i = 0; i < this.gadgets.belt.length; i++) {
       if (input.pressedCode(`Digit${i + 1}`) && !this.gadgets.select(i)) sound.ui('deny');
     }

@@ -110,7 +110,7 @@ describe('ragdoll', () => {
   it('is knocked down by a heavy hit, then gets back up on its own', () => {
     const r = make();
     r.run(1);
-    r.hit(Bone.Chest, new Vector3(0.2, 0.1, -1), 260);
+    r.hit(Bone.Chest, new Vector3(0.2, 0.1, -1), 215);
     r.run(0.8);
     expect(r.headY).toBeLessThan(0.9);
     const t = r.run(16, () => r.brain.state === 'stand');
@@ -118,6 +118,18 @@ describe('ragdoll', () => {
     r.run(1.5);
     expect(r.headY).toBeGreaterThan(1.5);
     expect(r.log).toEqual(expect.arrayContaining(['fall', 'down', 'rise', 'stand']));
+    expect(r.log).not.toContain('out');
+  });
+
+  it('is knocked out by a wrecking-ball blow to the body, and still recovers', () => {
+    const r = make();
+    r.run(1);
+    r.hit(Bone.Chest, new Vector3(0.2, 0.1, -1), 260);
+    expect(r.brain.state).toBe('out');
+    const t = r.run(20, () => r.brain.state === 'stand');
+    expect(t).toBeLessThan(19);
+    r.run(1.5);
+    expect(r.headY).toBeGreaterThan(1.5);
   });
 
   it('goes limp when knocked out, sleeps, and comes round', () => {

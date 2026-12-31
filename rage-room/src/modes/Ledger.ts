@@ -28,12 +28,12 @@ export interface Rank {
 /** Escalating paperwork. */
 export const RANKS: Rank[] = [
   { at: 0, name: 'Mildly cross', line: 'A strongly worded sigh.' },
-  { at: 600, name: 'Assertive', line: 'You have been heard. By the furniture.' },
-  { at: 2500, name: 'Passionate', line: 'HR would like a quick word.' },
-  { at: 6000, name: 'Unprofessional', line: 'HR would like several words.' },
-  { at: 12000, name: 'Unemployable', line: 'Your references have changed their numbers.' },
-  { at: 24000, name: 'Force majeure', line: 'The insurers have stopped answering.' },
-  { at: 45000, name: 'Act of God', line: 'Several religions have been in touch.' },
+  { at: 1500, name: 'Assertive', line: 'You have been heard. By the furniture.' },
+  { at: 5000, name: 'Passionate', line: 'HR would like a quick word.' },
+  { at: 12000, name: 'Unprofessional', line: 'HR would like several words.' },
+  { at: 25000, name: 'Unemployable', line: 'Your references have changed their numbers.' },
+  { at: 50000, name: 'Force majeure', line: 'The insurers have stopped answering.' },
+  { at: 100000, name: 'Act of God', line: 'Several religions have been in touch.' },
 ];
 
 /** Combos, renamed by the marketing department. */

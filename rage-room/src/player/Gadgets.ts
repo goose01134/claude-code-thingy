@@ -503,6 +503,10 @@ class Ropes implements Gadget {
     return this.start ? 'Now pick the other end' : this.list.length ? `${this.list.length} tied` : '';
   }
 
+  get sweep(): string {
+    return this.list.length ? 'Cut the ropes' : '';
+  }
+
   update(dt: number, input: HandInput, active: boolean): void {
     void dt;
     const was = this.reel;
@@ -572,13 +576,6 @@ class Ropes implements Gadget {
     l.joint.destroy();
     this.free.push(l.slot);
     this.hideSlot(l.slot);
-  }
-
-  cutAll(): number {
-    const n = this.list.length;
-    for (const l of [...this.list]) this.cut(l);
-    if (n) this.c.sound.play('swish', { gain: 0.5 });
-    return n;
   }
 
   private hideSlot(slot: number): void {
@@ -698,6 +695,10 @@ class Charges implements Gadget {
 
   get status(): string {
     return this.list.length ? `${this.list.length} of ${CHARGES} armed` : '';
+  }
+
+  get sweep(): string {
+    return this.list.length ? 'Take them back' : '';
   }
 
   update(dt: number, input: HandInput, active: boolean): void {
@@ -873,6 +874,15 @@ export class Gadgets {
     this.balloons.render(alpha);
     this.ropes.render(alpha);
     this.charges.render(alpha, dt);
+  }
+
+  /** Clears up whatever the tool in hand has left around the room. */
+  sweep(): boolean {
+    const { hands, sound } = this.c;
+    if (hands.hold || !hands.gadget?.sweep) return false;
+    hands.gadget.clear();
+    sound.play('swish', { gain: 0.6 });
+    return true;
   }
 
   clear(): void {

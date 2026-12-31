@@ -7,7 +7,7 @@ const COLLEAGUE = 500;
 export const tidy: ChallengeDef = {
   id: 'tidy',
   name: 'Clear your desk',
-  brief: 'Get valuable things into the skip before time runs out. Only what is inside at the end counts. Colleagues are worth $500 each.',
+  brief: 'Get valuable things into the skip before time runs out. Breaking them in there counts too. Colleagues are worth $500 each.',
   hint: 'Laptops, computers and printers are worth the walk. Colleagues are heavy, but they are also right there.',
   time: 60,
   unit: 'money',
@@ -33,8 +33,19 @@ export const tidy: ChallengeDef = {
     let things = 0;
     let people = 0;
     let wait = 0;
+    // Whatever smashes on its way in has still been thrown away.
+    let scrap = 0;
+    let scraps = 0;
+    k.on('break', (e) => {
+      if (!inside(e.at)) return;
+      scrap += e.def.price;
+      scraps++;
+      wait = 0;
+    });
     const count = (): void => {
-      score = things = people = 0;
+      score = scrap;
+      things = scraps;
+      people = 0;
       for (const p of props.list) {
         if (!p.def || p === skip || p.held || !inside(p.body.pos)) continue;
         score += p.def.price;

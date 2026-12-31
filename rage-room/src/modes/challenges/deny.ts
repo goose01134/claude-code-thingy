@@ -12,7 +12,7 @@ export const deny: ChallengeDef = {
   time: 0,
   unit: 'seconds',
   less: true,
-  medals: [60, 35, 18],
+  medals: [60, 35, 20],
   gadgets: [],
   start: [0, 5.6, 0],
   setup(k) {

@@ -22,6 +22,8 @@ export interface BoardActions {
   end(): void;
   leave(): void;
   fullscreen(): void;
+  /** Playing with thumbs rather than keys. */
+  readonly onTouch: boolean;
 }
 
 const MODES: { id: ModeId; name: string; note: string }[] = [
@@ -143,12 +145,27 @@ export class Boards {
   howTo(back: () => void): HTMLElement {
     const s = this.settings;
     const row = (label: string, ...keys: Parameters<typeof cap>[1][]): HTMLElement => h('div', '', h('span', 'caps', ...keys.map((k) => cap(s, k))), h('span', '', label));
+    const say = (what: string, label: string): HTMLElement => h('div', '', h('span', 'caps', h('kbd', 'thumb', what)), h('span', '', label));
+    const thumbs = h(
+      'div',
+      'howto',
+      say('Left thumb', 'Walk. Push all the way to run'),
+      say('Right thumb', 'Look around'),
+      row('Punch, or throw what you hold', 'primary'),
+      row('Grab, tap again to let go', 'secondary'),
+      row('Pick up, put down, press', 'interact'),
+      row('Kick', 'kick'),
+      row('Next gadget', 'wheel'),
+      row('Put someone back on their feet', 'reset'),
+      row('Slow motion', 'slowmo'),
+      row('Object menu', 'spawnMenu'),
+    );
     return h(
       'div',
       'paper',
       this.back('Back', back),
       h('h2', '', 'How to play'),
-      h(
+      this.a.onTouch ? thumbs : h(
         'div',
         'howto',
         row('Move', 'forward', 'left', 'back', 'right'),

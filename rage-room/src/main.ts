@@ -38,7 +38,8 @@ async function start(): Promise<void> {
     return;
   }
   const settings = new Settings();
-  // Handy for testing: ?q=low forces a quality level, ?manual leaves the clock stopped.
+  // Handy for testing: ?q=low forces a quality level, ?dev exposes the game to the
+  // console, and ?manual does too but leaves the clock stopped.
   const query = new URLSearchParams(location.search);
   const q = query.get('q');
   if (q && ['low', 'medium', 'high', 'ultra', 'auto'].includes(q)) settings.data.quality = q as Quality;
@@ -50,8 +51,8 @@ async function start(): Promise<void> {
   ui = new UI(game, document.getElementById('ui')!);
   await ui.thumbs.warm();
   progress(1);
-  if (query.has('manual')) Object.assign(window, { game, ui });
-  else game.start();
+  if (query.has('manual') || query.has('dev')) Object.assign(window, { game, ui });
+  if (!query.has('manual')) game.start();
   ui.open();
   curtain.classList.add('done');
   setTimeout(() => curtain.remove(), 700);

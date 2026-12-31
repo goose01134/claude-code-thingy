@@ -5,6 +5,7 @@ import { h, toggle } from './dom.ts';
 /** Thumb controls for phones and tablets: move left, look right, buttons in the corner. */
 export class Touch {
   readonly el: HTMLElement;
+  private readonly build: HTMLElement;
   private readonly game: Game;
 
   constructor(game: Game) {
@@ -114,10 +115,12 @@ export class Touch {
       key('Objects', act('spawnMenu')),
       key('Menu', (on) => on && game.setPhase('paused')),
     );
-    this.el = h('div', 'touch', pad, look, keys, top);
+    this.build = h('div', 'top build', key('Freeze', act('freeze')), key('Copy', act('duplicate')), key('Delete', act('remove')));
+    this.el = h('div', 'touch', pad, look, keys, top, this.build);
   }
 
   update(): void {
+    toggle(this.build, 'on', this.game.mode?.id === 'creative');
     toggle(this.el, 'on', this.game.s.input.touch && this.game.phase === 'play');
   }
 }

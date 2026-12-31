@@ -193,6 +193,7 @@
 .howto div { display: flex; align-items: center; gap: 0.6em; min-height: 1.95em; }
 .howto .caps { flex: none; display: flex; gap: 0.18em; min-width: 5.6em; }
 kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 0.36em; font: 600 1em/1 var(--cond); color: var(--ink); background: #fffaf0; border: 0.08em solid var(--ink); border-bottom-width: 0.19em; border-radius: 0.26em; }
+kbd.thumb { min-width: 0; padding: 0 0.55em; border-radius: 1em; border-bottom-width: 0.08em; }
 kbd.mouse { padding: 0 0.1em; border-color: transparent; background: none; min-width: 1.5em; }
 kbd .icon { width: 1.4em; height: 1.4em; }
 .tips { margin-top: 0.9em; display: grid; gap: 0.35em; }
@@ -224,7 +225,7 @@ kbd .icon { width: 1.4em; height: 1.4em; }
 .focus .prompts span { display: flex; align-items: center; gap: 0.38em; }
 .focus kbd { text-shadow: none; }
 
-.focus kbd.mouse, .strip kbd.mouse { color: #fffaf0; filter: drop-shadow(0 0.05em 0.1em rgba(12, 10, 6, 0.95)); }
+.focus kbd.mouse, .strip kbd.mouse, .tool kbd.mouse { color: #fffaf0; filter: drop-shadow(0 0.05em 0.1em rgba(12, 10, 6, 0.95)); }
 
 .belt { position: absolute; left: 50%; bottom: 3.2%; display: flex; gap: 0.4em; transform: translate(-50%, 130%); opacity: 0; transition: transform 0.22s ease-out, opacity 0.2s; }
 .belt.on { transform: translate(-50%, 0); opacity: 1; }
@@ -369,7 +370,16 @@ kbd .icon { width: 1.4em; height: 1.4em; }
 
 /* ---------------------------------------------------------------- performance */
 
-.perf { position: absolute; right: 1.7em; bottom: 1.4em; padding: 0.5em 0.75em 0.55em; background: rgba(16, 24, 21, 0.78); color: #f3ede0; font-size: 12px; line-height: 1.45; border-radius: 4px; display: none; font-variant-numeric: tabular-nums; }
+.corner { position: absolute; right: 1.6em; bottom: 1.4em; display: flex; flex-direction: column; align-items: flex-end; gap: 0.9em; }
+.tool { display: none; justify-items: end; gap: 0.32em; color: #fffaf0; font: 600 1.1em/1.1 var(--cond); text-shadow: 0 0.06em 0.1em rgba(12, 10, 6, 0.95), 0 0 0.7em rgba(12, 10, 6, 0.75); transition: opacity 0.6s; }
+.tool.on { display: grid; }
+.tool.faint { opacity: 0.6; }
+.tool b { font: 800 1.3em/1 var(--cond); margin-bottom: 0.1em; }
+.tool span { display: flex; align-items: center; gap: 0.45em; }
+.tool kbd { text-shadow: none; }
+.hud.dim .tool { opacity: 0; }
+.hud.touching .corner { right: 17.5em; bottom: 1.2em; }
+.perf { padding: 0.5em 0.75em 0.55em; background: rgba(16, 24, 21, 0.78); color: #f3ede0; font-size: 12px; line-height: 1.45; border-radius: 4px; display: none; font-variant-numeric: tabular-nums; }
 .perf.on { display: block; }
 .perf b { font: 800 22px/1 var(--cond); }
 .perf canvas { display: block; width: 150px; height: 34px; margin: 4px 0; }
@@ -388,6 +398,9 @@ kbd .icon { width: 1.4em; height: 1.4em; }
 .touch .keys button.hot { background: rgba(179, 38, 30, 0.8); }
 .touch .top { position: absolute; right: 1em; top: 1em; display: flex; gap: 0.5em; }
 .touch .top button { width: 4.6em; height: 2.4em; border-radius: 0.3em; }
+.touch .build { top: 4em; display: none; }
+.touch .build.on { display: flex; }
+.hud.touching .strip { display: none; }
 .hud.touching .bill { right: 12em; }
 .hud.touching .sticky { font-size: 1.05em; }
 
@@ -401,6 +414,17 @@ kbd .icon { width: 1.4em; height: 1.4em; }
   .field { grid-template-columns: 1fr; }
   .field .value { justify-content: flex-start; }
   .howto { grid-template-columns: 1fr; }
+}
+/* Phones held sideways: everything on the form has to fit without scrolling. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #ui { font-size: clamp(11.5px, 3.1vh, 14px); }
+  .title { font-size: 4.3em; }
+  .choice { padding: 0.3em 0.5em 0.3em 0.3em; }
+  .choice small, .paper .ask, .title ~ .rule { display: none; }
+  .title ~ .lead { margin-bottom: 0.7em; }
+  .sign { margin-top: 0.6em; }
+  .title ~ .links { margin-top: 0.9em; }
+  .paper { padding: 0.9em 1.2em 0.9em; }
 }
 @media (max-aspect-ratio: 1/1) {
   .board { left: 50%; top: auto; bottom: 0.9em; margin-left: calc(min(30em, 100vw - 1.8em) / -2); transform: rotate(-0.5deg); max-height: 74dvh; animation-name: board-up; }

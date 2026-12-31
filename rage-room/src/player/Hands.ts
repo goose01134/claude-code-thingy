@@ -89,6 +89,9 @@ export interface Gadget {
   update(dt: number, input: HandInput, active: boolean): void;
   /** Small readout, e.g. how many are placed. */
   readonly status?: string;
+  /** What the clear-up key would do right now, or nothing if there is nothing to clear. */
+  readonly sweep?: string;
+  clear(): void;
 }
 
 export interface Prompt {
@@ -641,6 +644,10 @@ export class Hands {
       // Weapons tumble end over end; everything else wobbles a little.
       if (h.mode === 'wield') h.body.setAngularVelocity(_d.copy(p.right).multiplyScalar(-lerp(7, 16, charge)));
       else h.body.setAngularVelocity(_d.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(lerp(1, 4.5, charge)));
+    }
+    if (h.prop) {
+      h.prop.thrown = this.world.time;
+      h.prop.heading.copy(v).normalize();
     }
     p.rig.kick(-0.35 - 0.5 * charge, 0.1, -0.3 * charge);
     this.sound.whoosh(0.35 + 0.65 * charge, clamp01(m / 25));
