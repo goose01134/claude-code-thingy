@@ -217,7 +217,7 @@ Surf surfaceAt(vec3 base) {
     // Been used on somebody. Worst at the end that does the work.
     vec3 q = vGore.xyz;
     float n = nz(q.xy * 1.9 + q.z).r * 0.5 + nz(q.zy * 3.1 + q.x * 1.7).r * 0.35 + nz(q.xz * 7.0 + q.y * 2.3).g * 0.3;
-    float reach = vGore.w * (0.62 + 0.55 * smoothstep(-0.05, 0.5, q.y));
+    float reach = vGore.w * (0.5 + 0.3 * smoothstep(-0.05, 0.5, q.y));
     float m = smoothstep(0.0, 0.035, reach * 0.95 - n + 0.1);
     s.color = mix(s.color, uGoo * mix(1.15, 0.6, smoothstep(0.0, 0.25, reach - n + 0.1)), m * 0.95);
     s.rough = mix(s.rough, 0.2, m);

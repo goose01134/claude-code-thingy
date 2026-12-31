@@ -85,7 +85,7 @@ export class Boards {
       'paper',
       letterhead('Form 7-B'),
       name,
-      h('p', 'lead', 'Voluntary participation waiver'),
+      h('p', 'lead', this.settings.data.gore === 'off' ? 'Voluntary participation waiver' : 'Voluntary participation waiver. Contains gore.'),
       h('hr', 'rule'),
       h('p', 'ask', 'Today I would like to try'),
       group,

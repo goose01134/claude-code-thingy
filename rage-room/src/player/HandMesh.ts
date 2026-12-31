@@ -1,3 +1,4 @@
+import { splatterColor } from '../character/Flesh.ts';
 import {
   Bone,
   BufferAttribute,
@@ -262,7 +263,7 @@ export function createGloveMaterial(): { material: MeshStandardMaterial; uniform
   const uniforms: GloveUniforms = {
     near: { value: 0.9 },
     blood: { value: 0 },
-    bloodColor: { value: new Color('#8d0a12') },
+    bloodColor: splatterColor,
   };
   material.onBeforeCompile = (s) => {
     s.uniforms.uNear = uniforms.near;

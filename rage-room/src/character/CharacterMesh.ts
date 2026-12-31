@@ -374,7 +374,7 @@ export function buildCharacterGeometry(plan: BodyPlan, look: Look, detail = 1): 
   // Main garment.
   const topGrow = style === 'hoodie' ? 0.012 : jacket ? 0.01 : style === 'coverall' ? 0.007 : 0.003;
   const sleeveEnd = look.shortSleeves ? upperLen * 0.62 : wristCuff;
-  const hem = untucked ? 0.9 : style === 'vest' ? 0.99 : 0.93;
+  const hem = untucked ? 0.9 : style === 'vest' ? 0.99 : 0.962;
   const lapel = { y0: 1.15, slope: 0.2 };
   const topPrims: Prim[] = [
     ...torso(topGrow),

@@ -162,7 +162,7 @@ export class Character {
   // --------------------------------------------------------------------- voice
 
   say(bark: Bark, chance = 1): void {
-    if (this.removed || this.quiet > 0 || this.brain.state === 'out' || !rng.chance(chance)) return;
+    if (this.removed || this.quiet > 0 || this.injuries.dead || this.brain.state === 'out' || !rng.chance(chance)) return;
     const seconds = this.hooks.onSay(this, quip(this.look.id, bark), bark);
     if (seconds <= 0) return;
     this.quiet = seconds + 0.6;

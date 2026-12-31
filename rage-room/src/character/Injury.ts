@@ -43,6 +43,8 @@ export interface Wound {
   runTo: number;
   /** How fast it bleeds, 0..1. Clots with time. */
   flow: number;
+  /** Share of all blood lost per second at full flow. */
+  drain: number;
   age: number;
   /** Has already begun a second trickle after the body turned over. */
   turned: number;
@@ -77,6 +79,9 @@ export const NECK = Bone.Head - 1;
 export const SEVERABLE = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 /** How readily each of them goes in an explosion. */
 const LOOSE_IN_BLAST: Record<number, number> = { 2: 0.45, 3: 0.9, 4: 1, 5: 0.35, 6: 0.9, 7: 1, 8: 0.35, 9: 0.75, 10: 1.1, 11: 0.4, 12: 0.75, 13: 1.1, 14: 0.4 };
+
+/** A leg empties a person in half a minute; people have lived without a hand. */
+const LIMB_DRAIN: Record<number, number> = { 2: 0.09, 3: 0.056, 4: 0.036, 5: 0.018, 6: 0.056, 7: 0.036, 8: 0.018, 9: 0.062, 10: 0.04, 11: 0.018, 12: 0.062, 13: 0.04, 14: 0.018 };
 
 const verdict = (): Verdict => ({ fracture: [], sever: [], burst: [], teeth: 0, dead: false });
 
@@ -144,6 +149,7 @@ export class Injuries {
       run: 0,
       runTo: run,
       flow,
+      drain: 0.009,
       age: 0,
       turned: 0,
       askew: 0,
@@ -332,6 +338,7 @@ export class Injuries {
     const axis = _v.copy(this.plan.bones[def.child]!.center).sub(def.pos).normalize();
     const thick = joint === NECK || joint === 9 || joint === 12 ? 1 : 0.8;
     const w = this.open({ bone: def.parent, kind: WoundKind.Stump, at: def.pos, into: axis, down, radius: 0.034 * thick * this.plan.scale, depth: 1, soak: 0.125 * thick * this.plan.scale, run: 0.42, flow: 1 });
+    w.drain = LIMB_DRAIN[joint] ?? 0.02;
     if (joint === NECK) this.blood = Math.min(this.blood, 0.3);
     return w;
   }
@@ -351,7 +358,7 @@ export class Injuries {
       if (w.flow > 0.04) {
         if (w.run < w.runTo && w.age > 0.1) w.run = Math.min(w.runTo, w.run + dt * (0.035 + 0.09 * w.flow));
         w.flow *= Math.exp(-dt / (stump ? 17 : 13));
-        if (connected[w.bone] && w.depth > 0) lost += w.flow * (stump ? 0.036 : 0.009);
+        if (connected[w.bone] && w.depth > 0) lost += w.flow * w.drain;
       }
     }
     for (let i = 0; i < BONE_COUNT; i++) this.trauma[i] = Math.max(0, this.trauma[i]! - dt * 0.012);

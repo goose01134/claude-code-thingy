@@ -39,7 +39,7 @@ vec3 muscleAt(vec3 p, vec3 axis, out float h) {
   float fibre = cNoise(q * 520.0 + 5.0);
   float lump = cNoise(p * 95.0);
   h = bundle * 0.55 + fibre * 0.25 + lump * 0.4;
-  vec3 c = mix(vec3(0.085, 0.004, 0.005), vec3(0.36, 0.022, 0.02), smoothstep(0.15, 0.9, bundle * 0.65 + fibre * 0.4));
+  vec3 c = mix(vec3(0.085, 0.004, 0.005), vec3(0.47, 0.042, 0.034), smoothstep(0.15, 0.9, bundle * 0.65 + fibre * 0.4));
   c = mix(c, vec3(0.5, 0.2, 0.15), smoothstep(0.66, 0.8, fibre) * 0.4);
   c *= 0.55 + 0.75 * lump;
   return styled(c);

@@ -782,7 +782,7 @@ export class Hands {
         best = Math.max(best, 0.35 + severity * 0.6);
         if (this.settings.data.splatter > 0) {
           this.gore = clamp01(this.gore + severity * 0.16);
-          if (held && severity > 0.35 && characterOf(b)!.look.temperament !== 'dummy') this.props.bloody(held, 0.1 + 0.16 * severity);
+          if (held && severity > 0.35 && characterOf(b)!.look.temperament !== 'dummy') this.props.bloody(held, 0.16 + 0.2 * severity);
         }
       } else {
         best = Math.max(best, 0.18 + heavy * 0.7);

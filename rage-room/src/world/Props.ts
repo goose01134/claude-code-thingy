@@ -480,6 +480,15 @@ export class PropSystem {
         if (p.dying > 0.45) this.remove(p);
         continue;
       }
+      // Anything squeezed through a wall comes back, or is written off if it was only a piece.
+      const at = p.body.pos;
+      if (Math.abs(at.x) > 10.45 || Math.abs(at.z) > 7.95 || at.y < -0.8) {
+        if (p.def && !p.held) {
+          p.body.teleport(new Vector3(clamp(at.x, -9, 9), 1.2, clamp(at.z, -6.5, 6.5)), p.body.quat);
+          p.body.setVelocity(_v.set(0, 0, 0));
+        } else if (!p.held) this.remove(p);
+        continue;
+      }
       if (p.fuse >= 0) {
         p.fuse -= dt;
         if (p.fuse < 0) {

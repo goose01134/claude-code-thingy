@@ -505,9 +505,10 @@ export class Sound {
     for (let i = this.lines.length - 1; i >= 0; i--) {
       const l = this.lines[i]!;
       l.t += dt;
-      if (l.t >= l.length || l.who.removed) {
+      const cutOff = l.who.removed || l.who.dead;
+      if (l.t >= l.length || cutOff) {
         l.who.face.voice = 0;
-        if (l.who.removed) l.u?.stop();
+        if (cutOff) l.u?.stop();
         this.lines.splice(i, 1);
         continue;
       }

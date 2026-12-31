@@ -476,7 +476,7 @@ export class Game {
       const l = this.lines[i]!;
       l.left -= dt;
       l.age += dt;
-      if (l.left <= 0 || l.who.removed) this.lines.splice(i, 1);
+      if (l.left <= 0 || l.who.removed || l.who.dead) this.lines.splice(i, 1);
     }
   }
 
