@@ -55,7 +55,7 @@ export class Layouts {
       const hip = c.doll.part(0);
       const s: StaffSave = { id: c.look.id, at: [r3(hip.pos.x), 0, r3(hip.pos.z)], yaw: r3(yawOf(hip.quat)) };
       s.at[1] = r3(Math.max(0, c.frozen ? hip.pos.y - 1 : staff.floorBelow(hip.pos)));
-      if (c.frozen) {
+      if (c.frozen && c.doll.whole) {
         s.pose = [];
         for (const b of c.doll.parts) s.pose.push(r3(b.pos.x), r3(b.pos.y), r3(b.pos.z), r3(b.quat.x), r3(b.quat.y), r3(b.quat.z), r3(b.quat.w));
       }

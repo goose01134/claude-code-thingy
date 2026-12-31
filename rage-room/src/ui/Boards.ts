@@ -217,6 +217,8 @@ export class Boards {
         row('Total damages', money(l.total), true),
         row('Things broken', top ? `${l.broken}, mostly ${plural(top[0])}` : 'none, surprisingly'),
         row('Colleagues knocked out', String(l.knockouts)),
+        l.deaths ? row('Positions eliminated', String(l.deaths)) : null,
+        l.severed ? row('Severance packages', String(l.severed)) : null,
         row('Longest flight', l.flight > 0 ? `${l.flight.toFixed(1)} m, by ${l.flightWho}` : 'nobody left the ground'),
         row('Best streak', l.bestChain > 1 ? `${l.bestChain} incidents in a row` : 'no streak to speak of'),
         row('Took it personally', l.favourite || 'nobody'),

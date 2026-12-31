@@ -3,6 +3,7 @@ import { Sound } from '../audio/Sound.ts';
 import { prepareLook } from '../character/Character.ts';
 import { lookById } from '../character/looks.ts';
 import { Staff, type StaffHooks } from '../character/Staff.ts';
+import { Bleeding } from '../fx/Bleeding.ts';
 import { Effects } from '../fx/Effects.ts';
 import { Motes } from '../fx/Motes.ts';
 import { Outline } from '../fx/Outline.ts';
@@ -44,6 +45,7 @@ export interface Systems {
   staff: Staff;
   player: Player;
   combat: Combat;
+  bleeding: Bleeding;
   hands: Hands;
   view: Viewmodel;
   fx: Effects;
@@ -101,7 +103,10 @@ export async function boot(canvas: HTMLCanvasElement, settings: Settings, hooks:
   renderer.setLights(room.sun, lamps.lights);
   const fx = new Effects(world, renderer.scene, renderer, settings);
   const player = new Player(world, settings, PLAYER_START, 0, {
-    footstep: (s, v, left) => sound.footstep(s, v, left),
+    footstep: (s, v, left) => {
+      sound.footstep(s, v, left);
+      bleeding.tread(null, player.pos, player.yaw, left);
+    },
     jump: () => sound.play('swish', { gain: 0.2, rate: 0.8 }),
     land: (s, v) => {
       sound.land(s, v);
@@ -110,10 +115,21 @@ export async function boot(canvas: HTMLCanvasElement, settings: Settings, hooks:
   });
   const staff = new Staff(world, renderer.scene, bus, settings.data.tuning, renderer.def.detail, {
     say: hooks.say,
-    step: (c, urgency) => {
+    step: (c, urgency, left) => {
       const feet = c.doll.part(0).pos;
       sound.staffStep(feet, urgency, feet.y > 3);
+      _feet.set(feet.x, staff.floorBelow(feet), feet.z);
+      bleeding.tread(c, _feet, c.brain.balance.heading + Math.PI, left);
     },
+  });
+  const bleeding = new Bleeding({
+    world,
+    fx,
+    sound,
+    bus,
+    clock,
+    people: staff.list,
+    shake: (at, amount) => player.rig.addTrauma(amount * Math.max(0, 1 - player.eyePos.distanceTo(at) / 9)),
   });
   const combat = new Combat({ world, props, fx, sound, bus, clock, settings, player, people: staff.list });
   const machines = new Machines({ world, props, player, fx, sound, bus, noise });
@@ -163,7 +179,8 @@ export async function boot(canvas: HTMLCanvasElement, settings: Settings, hooks:
   await step(0.93);
   await renderer.warm();
   await step(0.97);
-  return { settings, input, bus, clock, renderer, governor, world, room, props, lamps, machines, uses, staff, player, combat, hands, view, fx, outline, motes, sound };
+  return { settings, input, bus, clock, renderer, governor, world, room, props, lamps, machines, uses, staff, player, combat, bleeding, hands, view, fx, outline, motes, sound };
 }
 
 const UP = new Vector3(0, 1, 0);
+const _feet = new Vector3();

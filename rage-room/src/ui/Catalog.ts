@@ -110,7 +110,7 @@ export class Catalog {
 
   private room(): HTMLElement[] {
     const { game } = this;
-    const { settings, clock, fx, staff } = game.s;
+    const { settings, clock, fx, staff, props, bleeding } = game.s;
     const creative = game.mode instanceof CreativeMode ? game.mode : null;
     const row = (title: string, note: string, ...acts: HTMLElement[]): HTMLElement => h('div', 'slot', h('div', '', h('b', '', title), h('small', '', note)), h('span'), h('div', 'acts', ...acts));
     const link = (label: string, press: () => void, snd = 'click'): HTMLButtonElement => btn('link', label, press, snd);
@@ -147,6 +147,8 @@ export class Catalog {
       row('Reset room', 'Everything and everybody back where they started.', link('Reset', () => this.onReset(), 'stamp')),
       row('Mop up', 'Removes stains, scorch marks and loose pieces.', link('Mop', () => {
         fx.clear();
+        bleeding.clear();
+        props.wash();
         for (const c of staff.list) c.clean();
         for (const p of [...game.s.props.list]) if (p.loose && !p.held) game.s.props.remove(p);
       })),

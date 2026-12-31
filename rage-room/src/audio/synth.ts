@@ -290,6 +290,79 @@ const SPEC: Record<string, { n: number; make: Make }> = {
       return finish(o, 0.6);
     },
   },
+  /** Something wet being pushed out of the way: bubbles of falling pitch over a soft bed. */
+  squelch: {
+    n: 5,
+    make: (r) => {
+      const o = make(0.5);
+      hiss(o, r, { amp: 1, lo: 140, hi: r.range(900, 1500), hi2: 320, decay: 0.05, attack: 0.012 });
+      let t = 0.004;
+      for (let i = 0; i < 15 && t < 0.3; i++) {
+        const f = r.range(240, 900);
+        thump(o, f * r.range(1.3, 2.1), f, r.range(0.12, 0.5) * Math.exp(-t * 5), 0.008, r.range(0.006, 0.02), t, 0.0015);
+        t += r.range(0.004, 0.034);
+      }
+      hiss(o, r, { amp: 0.4, lo: 1500, hi: 5200, decay: 0.018, attack: 0.008, start: 0.03 });
+      drive(o, 1.5);
+      return finish(o, 0.8);
+    },
+  },
+  /** Green wood, more or less: a few dry cracks close together. */
+  bone: {
+    n: 4,
+    make: (r) => {
+      const o = make(0.35);
+      let t = 0;
+      const n = r.int(2, 5);
+      for (let i = 0; i < n; i++) {
+        const a = i === 0 ? 1 : r.range(0.25, 0.8);
+        hiss(o, r, { amp: 3.2 * a, lo: 900, hi: r.range(5200, 9000), decay: 0.0035, start: t });
+        ring(o, r.range(620, 1150), 0.6 * a, 0.007, t);
+        ring(o, r.range(1700, 2700), 0.5 * a, 0.004, t);
+        t += r.range(0.006, 0.03);
+      }
+      thump(o, 260, 110, 0.7, 0.01, 0.03);
+      drive(o, 1.8);
+      return finish(o, 0.85);
+    },
+  },
+  /** Cloth and everything under it. */
+  rip: {
+    n: 3,
+    make: (r) => {
+      const o = make(0.5);
+      for (let i = 0; i < 34; i++) {
+        const t = (i / 34) * 0.2 + r.range(0, 0.008);
+        hiss(o, r, { amp: r.range(0.3, 1.1) * (1 - i / 48), lo: 500, hi: r.range(2200, 6000), decay: 0.0045, start: t });
+      }
+      hiss(o, r, { amp: 1.2, lo: 90, hi: 700, decay: 0.07, attack: 0.02 });
+      return finish(o, 0.8);
+    },
+  },
+  burst: {
+    n: 3,
+    make: (r) => {
+      const o = make(0.9);
+      thump(o, 210, 46, 2.2, 0.03, 0.11);
+      hiss(o, r, { amp: 2.4, lo: 200, hi: 4200, hi2: 500, decay: 0.05 });
+      for (let i = 0; i < 26; i++) {
+        const t = 0.05 + r.next() ** 1.6 * 0.6;
+        const f = r.range(260, 1100);
+        thump(o, f * 1.7, f, r.range(0.08, 0.34) * Math.exp(-t * 3), 0.007, r.range(0.006, 0.016), t, 0.001);
+      }
+      drive(o, 2);
+      return finish(o);
+    },
+  },
+  spurt: {
+    n: 4,
+    make: (r) => {
+      const o = make(0.4);
+      hiss(o, r, { amp: 1, lo: 700, hi: 3600, hi2: 1300, decay: 0.07, attack: 0.03 });
+      for (let i = 0; i < 7; i++) ring(o, r.range(500, 1500), r.range(0.03, 0.1), r.range(0.005, 0.012), r.range(0.02, 0.24));
+      return finish(o, 0.45);
+    },
+  },
   // -------------------------------------------------------------------- objects
   pan: {
     n: 3,

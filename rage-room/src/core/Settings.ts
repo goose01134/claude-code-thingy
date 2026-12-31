@@ -1,3 +1,4 @@
+import type { GoreLevel } from '../character/Injury.ts';
 import { DEFAULT_TUNING, type RagdollTuning } from '../ragdoll/Ragdoll.ts';
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
@@ -74,6 +75,8 @@ export interface SettingsData {
   resolution: number;
   showPerf: boolean;
   // Effects
+  /** Off: a dab of paint. Mild: wounds and bruises. Full: everything, including coming apart. */
+  gore: GoreLevel;
   splatter: number;
   splatterStyle: SplatterStyle;
   marks: number;
@@ -105,6 +108,7 @@ export const DEFAULTS: SettingsData = {
   quality: 'auto',
   resolution: 1,
   showPerf: false,
+  gore: 'full',
   splatter: 1,
   splatterStyle: 'red',
   marks: 90,

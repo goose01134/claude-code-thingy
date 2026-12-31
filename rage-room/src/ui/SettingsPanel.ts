@@ -71,6 +71,11 @@ export class SettingsPanel {
     }
     if (t === 'Effects') {
       return [
+        this.pick('gore', 'Gore', 'Full: open wounds, broken bones, lost limbs, death. Mild: wounds and bruises only. Off: a dab of paint.', [
+          ['off', 'Off'],
+          ['mild', 'Mild'],
+          ['full', 'Full'],
+        ]),
         this.range('splatter', 'Splatter amount', 'Turn it down to zero for a dry workplace.', 0, 2, 0.05, percent),
         this.pick('splatterStyle', 'Splatter style', '', [
           ['red', 'Red'],
@@ -82,7 +87,7 @@ export class SettingsPanel {
         this.range('dust', 'Dust and debris', '', 0, 2, 0.05, percent),
         this.switch('flashes', 'Impact flashes', 'Bright flashes on heavy hits and explosions.'),
         this.switch('hitStop', 'Hit pause', 'A tiny freeze when a big blow lands.'),
-        this.restore(['splatter', 'splatterStyle', 'marks', 'dust', 'flashes', 'hitStop']),
+        this.restore(['gore', 'splatter', 'splatterStyle', 'marks', 'dust', 'flashes', 'hitStop']),
       ];
     }
     if (t === 'Sound') {
@@ -156,7 +161,7 @@ export class SettingsPanel {
     return this.row(label, note, [b]);
   }
 
-  private pick<K extends 'quality' | 'splatterStyle'>(key: K, label: string, note: string, options: [SettingsData[K], string][]): HTMLElement {
+  private pick<K extends 'quality' | 'splatterStyle' | 'gore'>(key: K, label: string, note: string, options: [SettingsData[K], string][]): HTMLElement {
     const seg = h('div', 'seg');
     seg.setAttribute('role', 'radiogroup');
     seg.setAttribute('aria-label', label);

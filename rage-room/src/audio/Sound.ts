@@ -323,6 +323,31 @@ export class Sound {
     if (this.settings.data.splatter > 0 && s > 0.2) this.play('splat', { at, gain: 0.14 + 0.2 * s, delay: 0.02 });
   }
 
+  /** What a deep hit sounds like underneath the thump. */
+  wound(at: Vector3, severity: number, hard: number): void {
+    const s = clamp01((severity - 0.35) * (0.5 + 0.5 * hard));
+    if (s <= 0.03 || !this.allow('squelch', s, 0.06)) return;
+    this.play('squelch', { at, gain: 0.2 + 0.7 * s, rate: 1.15 - 0.3 * s, delay: 0.015, wet: 0.16 });
+    if (severity > 1 && hard > 0.4) this.play('bone', { at, gain: 0.25 + 0.4 * s, rate: 1.05, wet: 0.2 });
+  }
+
+  /** The bigger moments. */
+  gore(kind: 'sever' | 'burst' | 'snap' | 'spurt' | 'step', at: Vector3, power: number): void {
+    const p = clamp01(power);
+    if (kind === 'sever') {
+      this.play('rip', { at, gain: 0.9, wet: 0.24 });
+      this.play('bone', { at, gain: 0.8, rate: 0.85, delay: 0.02 });
+      this.play('squelch', { at, gain: 0.9, rate: 0.75, delay: 0.05 });
+    } else if (kind === 'burst') {
+      this.play('burst', { at, gain: 1, wet: 0.3 });
+      this.play('bone', { at, gain: 0.9, rate: 0.7 });
+      this.play('squelch', { at, gain: 0.8, rate: 0.6, delay: 0.09 });
+    } else if (kind === 'snap') this.play('bone', { at, gain: 0.45 + 0.5 * p, rate: 0.95, wet: 0.24 });
+    else if (kind === 'spurt') {
+      if (this.allow('spurt', p, 0.2)) this.play('spurt', { at, gain: 0.12 + 0.2 * p, wet: 0.08 });
+    } else if (this.allow('squelch', 0.2, 0.1)) this.play('squelch', { at, gain: 0.1 + 0.12 * p, rate: 1.7 });
+  }
+
   body(at: Vector3, power: number, surface: Surface): void {
     const p = clamp01(power);
     if (p < 0.12 || !this.allow('body', p, 0.06)) return;

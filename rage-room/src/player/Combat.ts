@@ -9,6 +9,7 @@ import type { Effects } from '../fx/Effects.ts';
 import type { PhysBody } from '../physics/PhysBody.ts';
 import type { Contact, PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { SURFACES, type Surface } from '../physics/surfaces.ts';
+import { goreRules } from '../character/Injury.ts';
 import { Bone } from '../ragdoll/BodyPlan.ts';
 import type { HitSource } from '../ragdoll/Brain.ts';
 import type { Lamp } from '../world/Lamps.ts';
@@ -87,8 +88,8 @@ export class Combat {
     const who = characterOf(b.body);
     if (who) {
       if (b.byPlayer) who.lastTouch = this.world.time;
-      const severity = who.takeHit({ bone: b.body.tag, point: b.at, dir: b.dir, impulse: b.impulse, source: b.source, hardness: hard }, true);
-      this.bleed(who, b.body.tag, b.at, b.dir, severity);
+      const severity = who.takeHit({ bone: b.body.tag, point: b.at, dir: b.dir, impulse: b.impulse, source: b.source, hardness: hard, with: b.with }, true);
+      this.bleed(who, b.body.tag, b.at, b.dir, severity, hard);
       this.sound.blow(b.at, severity, b.with);
       who.flash(Math.min(0.55, 0.12 + severity * 0.4));
       this.bus.emit('hit', { who, bone: b.body.tag, severity, source: b.source, impulse: b.impulse, at: b.at.clone(), byPlayer: b.byPlayer });
@@ -118,14 +119,21 @@ export class Combat {
     return 0;
   }
 
-  /** Red stuff, in proportion. The crash dummy leaks stuffing instead. */
-  private bleed(who: Character, bone: number, at: Vector3, dir: Vector3, severity: number): void {
+  /** Blood, in proportion. The crash dummy leaks stuffing instead. */
+  private bleed(who: Character, bone: number, at: Vector3, dir: Vector3, severity: number, hard: number): void {
     if (severity < 0.05) return;
     const p = clamp(severity, 0.1, 1.6);
+    const real = goreRules.level !== 'off';
     if (who.look.temperament === 'dummy') this.fx.burst('foam', at, dir, 0.5 * p, 0.05);
     else {
-      this.fx.splatter(at, dir, p * (bone === Bone.Head ? 1.25 : 0.85));
-      if (severity > 0.1) who.stain(bone, at, 0.03 + 0.045 * p);
+      // Fists bruise before they cut; steel does not bother with the bruise.
+      const cuts = !real ? 1 : hard < 0.35 ? clamp01(severity * 0.85) * (bone === Bone.Head ? 1 : 0.35) : 1.1;
+      if (p * cuts > 0.08) this.fx.splatter(at, dir, p * cuts * (bone === Bone.Head ? 1.25 : 0.85));
+      if (real && hard >= 0.35 && severity > 0.95) {
+        this.fx.gibs(at, _v.copy(dir).multiplyScalar(0.5).setY(0.4), Math.round(severity * 2.6), 0.011 + 0.004 * Math.min(severity, 3), 1.9, bone >= Bone.Head ? 0.3 : 0.1);
+        this.fx.mist(at, dir, 0.3 * Math.min(2, severity));
+      }
+      if (real) this.sound.wound(at, severity, hard);
     }
     this.fx.hitFlash(at, clamp01(0.35 + p * 0.5));
   }
@@ -216,12 +224,15 @@ export class Combat {
     const byPlayer = this.credited(other) || this.world.time - who.lastTouch < CREDIT;
     if (prop && this.credited(other)) who.lastTouch = this.world.time;
     if (other2 && this.world.time - other2.lastTouch < CREDIT) who.lastTouch = this.world.time;
-    const severity = who.takeHit({ bone, point: c.point.clone(), dir: _dir.clone(), impulse: j, source: other.dynamic ? 'prop' : 'fall', hardness }, false);
+    const severity = who.takeHit({ bone, point: c.point.clone(), dir: _dir.clone(), impulse: j, source: other.dynamic ? 'prop' : 'fall', hardness, with: other.surface }, false);
     if (severity < 0.03) return;
     who.tender[bone] = 0.16;
     if (severity > 0.13) {
-      this.bleed(who, bone, c.point, _dir, severity * 0.8);
-      if (severity > 0.2 && who.look.temperament !== 'dummy') {
+      this.bleed(who, bone, c.point, _dir, severity * 0.8, hardness);
+      // Skin has to be broken before anything rubs off on the furniture.
+      const wet = goreRules.level === 'off' ? severity > 0.2 : severity > 0.6 || who.injuries.openAt(bone);
+      if (wet && who.look.temperament !== 'dummy') {
+        if (prop && goreRules.level !== 'off') this.props.bloody(prop, 0.08 + 0.2 * Math.min(severity, 2));
         this.fx.mark(c.point, _v.copy(_dir), 0.05 + Math.min(0.17, severity * 0.12), other);
       }
       this.sound.blow(c.point, severity * 0.7, other.surface);
@@ -271,6 +282,7 @@ export class Combat {
       _v.normalize().setY(0.95).normalize();
       const speed = Math.min(14.5, (power * fall) / 27) * k;
       for (const p of c.doll.parts) {
+        if (c.doll.gone[p.tag]) continue;
         _dir.copy(p.pos).sub(at).normalize().multiplyScalar(speed * 0.4).addScaledVector(_v, speed * 0.78);
         p.impulse(_dir.multiplyScalar(p.mass));
       }
@@ -301,7 +313,11 @@ export class Combat {
       _v.copy(who.chest.pos).sub(at).normalize();
       const severity = who.takeHit({ bone: Bone.Chest, point: who.chest.pos.clone(), dir: _v.clone(), impulse: power * fall * (kind === 'fire' ? 0.85 : 0.35) * k, source: 'blast', hardness: 0.6 }, false);
       who.brain.fall();
-      if (kind === 'fire' && who.look.temperament !== 'dummy') this.fx.splatter(who.chest.pos, _v, severity * 0.5);
+      if (kind === 'fire' && who.look.temperament !== 'dummy') {
+        this.fx.splatter(who.chest.pos, _v, severity * 0.5);
+        if (goreRules.level !== 'off' && fall > 0.35) this.fx.mist(who.chest.pos, _v, 1.6 * fall);
+      }
+      if (kind !== 'air') who.blast(at, fall, kind === 'fire');
       this.bus.emit('hit', { who, bone: Bone.Chest, severity, source: 'blast', impulse: power * fall, at: who.chest.pos.clone(), byPlayer });
     }
     const pd = this.player.eyePos.distanceTo(at);

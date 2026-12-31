@@ -39,6 +39,12 @@ export interface Focus {
   distance: number;
 }
 
+/** What a piece is called, by its topmost bone. */
+const LIMBS = ['', '', '', 'head', 'left arm', 'left forearm', 'left hand', 'right arm', 'right forearm', 'right hand', 'left leg', 'left shin', 'left foot', 'right leg', 'right shin', 'right foot'];
+
+/** Whether what is held is no longer part of its owner. */
+const detached = (h: Hold): boolean => h.who !== null && h.who.doll.attached[h.body.tag] === 0;
+
 export interface Hold {
   /** Carried at arm's length by physics, dragged by a point, or wielded. */
   mode: 'carry' | 'drag' | 'wield';
@@ -294,7 +300,7 @@ export class Hands {
     }
     this.runAttack(dt, input);
     const load = this.hold;
-    const want = !load ? 0 : load.mode === 'drag' ? (load.who ? 0.42 : clamp01(0.1 + load.body.mass / 95)) : clamp01(load.body.mass / 62);
+    const want = !load ? 0 : load.mode === 'drag' ? (load.who && !detached(load) ? 0.42 : clamp01(0.1 + load.body.mass / 95)) : clamp01(load.body.mass / 62);
     this.player.burden = damp(this.player.burden, want, 8, dt);
     this.sound.charging(this.charge > 0.02 ? this.charge : 0);
   }
@@ -507,17 +513,17 @@ export class Hands {
     this.hold = h;
     this.attack = null;
     this.snapFrames();
-    if (f.who) {
-      f.who.lastTouch = this.world.time;
+    if (f.who) f.who.lastTouch = this.world.time;
+    if (f.who && !detached(h)) {
       f.who.brain.held = true;
       f.who.say('grabbed', 0.7);
       h.tether!.setLinear(5200, 430, 1500 * Math.max(0.6, this.force));
       h.tether!.setAngular(0.01, 2.6, 60);
     } else {
-      const m = clamp(b.mass, 0.4, 140);
+      const m = clamp(f.who ? f.who.doll.pieceMass(b.tag) : b.mass, 0.4, 140);
       const w = 15;
       h.tether!.setLinear(clamp(m * w * w, 260, 15000), 2 * 0.85 * w * m, 1450 * Math.max(0.6, this.force) * (this.creative ? 5 : 1));
-      const i = this.inertia(f.prop!);
+      const i = f.prop ? this.inertia(f.prop) : 0.012 * m;
       h.tether!.setAngular(0.01, i * 5, Math.max(4, i * 120));
     }
     h.tether!.setTarget(f.point);
@@ -587,9 +593,9 @@ export class Hands {
     if (!h) return;
     this.attack = null;
     if (h.who) {
-      _a.copy(h.body.vel).sub(h.who.doll.comVel).multiplyScalar(0.4).clampLength(0, 8 * this.force);
+      _a.copy(h.body.vel).sub(detached(h) ? h.body.vel : h.who.doll.comVel).multiplyScalar(0.4).clampLength(0, 8 * this.force);
       if (_a.length() > 1.2) {
-        for (const part of h.who.doll.parts) part.impulse(_b.copy(_a).multiplyScalar(part.mass));
+        for (const part of h.who.doll.mates(h.body.tag)) part.impulse(_b.copy(_a).multiplyScalar(part.mass));
         h.who.lastTouch = this.world.time;
       }
       this.bus.emit('throw', { prop: null, who: h.who, speed: h.body.vel.length(), charge: 0 });
@@ -602,11 +608,12 @@ export class Hands {
     const h = this.letGo();
     if (!h) return;
     const p = this.player;
-    const from = h.mode === 'drag' && h.who ? h.who.doll.com : h.body.pos;
-    const m = h.who ? 76 : h.body.mass;
+    const person = h.who && !detached(h) ? h.who : null;
+    const from = h.mode === 'drag' && person ? person.doll.com : h.body.pos;
+    const m = person ? 76 : h.who ? h.who.doll.pieceMass(h.body.tag) : h.body.mass;
     let speed: number;
-    if (h.who) speed = lerp(5.4, 11.5, charge);
-    else if (h.mode === 'drag') speed = Math.min(lerp(4.5, 11, charge), (lerp(260, 640, charge) / m) * 1.6);
+    if (person) speed = lerp(5.4, 11.5, charge);
+    else if (h.mode === 'drag' && !h.who) speed = Math.min(lerp(4.5, 11, charge), (lerp(260, 640, charge) / m) * 1.6);
     else speed = lerp(5.5, 18, charge) * Math.min(1, (3.4 / m) ** 0.42);
     speed *= this.force * (this.creative ? 1.1 : 1);
 
@@ -630,11 +637,15 @@ export class Hands {
     } else dir.setY(dir.y + 0.12).normalize();
 
     const v = _c.copy(dir).multiplyScalar(speed).addScaledVector(p.vel, 0.6);
-    if (h.who) {
-      h.who.brain.fall();
+    if (person) {
+      person.brain.fall();
+      person.lastTouch = this.world.time;
+      for (const part of person.doll.mates(h.body.tag)) part.impulse(_d.copy(v).sub(part.vel).multiplyScalar(part.mass * 0.92));
+      person.chest.angularImpulse(_d.copy(p.right).multiplyScalar(-2.4 * (0.4 + charge)));
+    } else if (h.who) {
       h.who.lastTouch = this.world.time;
-      for (const part of h.who.doll.parts) part.impulse(_d.copy(v).sub(part.vel).multiplyScalar(part.mass * 0.92));
-      h.who.chest.angularImpulse(_d.copy(p.right).multiplyScalar(-2.4 * (0.4 + charge)));
+      for (const part of h.who.doll.mates(h.body.tag)) part.setVelocity(v);
+      h.body.angularImpulse(_d.copy(p.right).multiplyScalar(-0.05 * m * (0.4 + charge)));
     } else if (h.mode === 'drag') {
       _d.copy(h.local).applyQuaternion(h.body.quat).add(h.body.pos);
       h.body.impulse(_e.copy(v).sub(h.body.vel).multiplyScalar(m * 0.75));
@@ -769,7 +780,10 @@ export class Hands {
       const heavy = clamp01((impulse * share) / 330);
       if (characterOf(b)) {
         best = Math.max(best, 0.35 + severity * 0.6);
-        if (this.settings.data.splatter > 0) this.gore = clamp01(this.gore + severity * 0.16);
+        if (this.settings.data.splatter > 0) {
+          this.gore = clamp01(this.gore + severity * 0.16);
+          if (held && severity > 0.35 && characterOf(b)!.look.temperament !== 'dummy') this.props.bloody(held, 0.1 + 0.16 * severity);
+        }
       } else {
         best = Math.max(best, 0.18 + heavy * 0.7);
         if (!b.dynamic || b.mass > 40) solid = true;
@@ -895,7 +909,11 @@ export class Hands {
     if (!h || h.body.removed) return;
     h.age += dt;
     if (h.prop) h.prop.lastTouch = this.world.time;
-    if (h.who) h.who.lastTouch = this.world.time;
+    if (h.who) {
+      h.who.lastTouch = this.world.time;
+      // It may come off in your hand.
+      if (h.who.brain.held && detached(h)) h.who.brain.held = false;
+    }
     const p = this.player;
     const b = h.body;
 
@@ -991,7 +1009,7 @@ export class Hands {
         }
         add('interact', 'Put down');
       } else {
-        add('primary', h.who ? `Hurl ${h.who.name}` : 'Shove, hold for more');
+        add('primary', !h.who ? 'Shove, hold for more' : detached(h) ? 'Throw, hold for more' : `Hurl ${h.who.name}`);
         add(h.sticky ? 'interact' : 'secondary', 'Let go');
       }
       return out;
@@ -1005,10 +1023,14 @@ export class Hands {
     if (f.kind === 'person') {
       const who = f.who!;
       out.title = who.name;
-      out.note = who.look.role;
+      out.note = who.dead && !who.injuries.dry ? 'Position eliminated' : who.look.role;
+      if (!who.doll.attached[f.body!.tag]) {
+        out.title = `${who.name}'s ${LIMBS[who.doll.piece[f.body!.tag]!]}`;
+        out.note = 'Severance package';
+      }
       if (this.gadget) return out;
       if (!this.noGrab && !this.noPeople) add('secondary', f.body!.tag === Bone.Head ? 'Grab head' : 'Grab');
-      if (who.brain.state !== 'stand') add('reset', 'Help up');
+      if (who.brain.state !== 'stand') add('reset', who.dead || !who.doll.whole ? 'Bring back' : 'Help up');
       return out;
     }
     const p = f.prop;

@@ -196,7 +196,7 @@ export class Machines {
     for (const b of this.world.movers) {
       if (!b.dynamic || b.removed) continue;
       const who = characterOf(b);
-      if (who) {
+      if (who?.doll.attached[b.tag]) {
         if (seen.has(who)) continue;
         const feet = who.doll.com;
         if (Math.abs(feet.x - LAUNCH_PAD.x) > 0.85 || Math.abs(feet.z - LAUNCH_PAD.z) > 0.85 || feet.y > 2) continue;
@@ -206,11 +206,15 @@ export class Machines {
         who.brain.fall();
         who.brain.frighten(0.8);
         const tilt = _w.set(rng.range(-0.8, 0.8), EJECT_SPEED * 0.92, rng.range(0.4, 2));
-        for (const p of who.doll.parts) p.impulse(_v.copy(tilt).multiplyScalar(p.mass));
+        for (const p of who.doll.mates(0)) p.impulse(_v.copy(tilt).multiplyScalar(p.mass));
         who.chest.angularImpulse(_v.set(rng.range(2, 5), rng.range(-1.5, 1.5), rng.range(-2, 2)));
         continue;
       }
       if (Math.abs(b.pos.x - LAUNCH_PAD.x) > 0.75 || Math.abs(b.pos.z - LAUNCH_PAD.z) > 0.75 || b.pos.y > 1.6) continue;
+      if (who) {
+        b.setVelocity(_v.set(rng.range(-0.8, 0.8), EJECT_SPEED * 0.92, rng.range(0.4, 2)));
+        continue;
+      }
       const p = propOf(b);
       if (!p || p.frozen) continue;
       p.lastTouch = this.world.time;

@@ -11,7 +11,7 @@ import type { Bark } from './quips.ts';
 export interface StaffHooks {
   /** Shows and voices a line; returns its length in seconds. */
   say(c: Character, text: string, bark: Bark): number;
-  step(c: Character, urgency: number): void;
+  step(c: Character, urgency: number, left: boolean): void;
 }
 
 /** Everyone currently on shift, and how they react to what happens around them. */
@@ -39,6 +39,17 @@ export class Staff {
     this.hooks = hooks;
     bus.on('hit', (e) => {
       if (e.severity > 0.22) this.witness(e.at, e.who, 0.1 + e.severity * 0.28);
+    });
+    bus.on('sever', (e) => {
+      // Nobody takes this well.
+      for (const c of this.list) {
+        if (c === e.who || c.brain.state === 'out') continue;
+        const d = c.head.pos.distanceTo(e.at);
+        if (d > 9) continue;
+        c.brain.frighten(1.2 - d * 0.08);
+        c.brain.glance(e.at, 2.2);
+        if (rng.chance(0.5)) c.say('scared');
+      }
     });
     bus.on('boom', (e) => {
       for (const c of this.list) {
@@ -91,7 +102,7 @@ export class Staff {
   }
 
   private onEvent(c: Character, e: BrainEvent): void {
-    if (e.type === 'step') this.hooks.step(c, e.urgency);
+    if (e.type === 'step') this.hooks.step(c, e.urgency, e.left);
     else if (e.type === 'state' && e.to === 'out') {
       this.bus.emit('knockout', { who: c, byPlayer: this.world.time - c.lastTouch < 6 });
     }
@@ -121,7 +132,7 @@ export class Staff {
       for (let i = 0; i < c.tender.length; i++) c.tender[i] = Math.max(0, c.tender[i]! - dt);
       c.step(dt);
       // Say hello the first time the player walks up.
-      if (!c.greeted && c.brain.state === 'stand' && c.head.pos.distanceTo(this.eye) < 3) {
+      if (!c.greeted && c.brain.state === 'stand' && c.injuries.wounds.length === 0 && c.head.pos.distanceTo(this.eye) < 3) {
         c.greeted = true;
         c.say('greet');
       }

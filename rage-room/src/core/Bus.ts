@@ -8,6 +8,9 @@ import type { PropDef } from '../world/kit.ts';
 export interface GameEvents {
   hit: { who: Character; bone: number; severity: number; source: HitSource; impulse: number; at: Vector3; byPlayer: boolean };
   knockout: { who: Character; byPlayer: boolean };
+  /** Something came off. Joints are numbered child bone - 1. */
+  sever: { who: Character; joint: number; at: Vector3; byPlayer: boolean };
+  death: { who: Character; at: Vector3; byPlayer: boolean };
   break: { def: PropDef; at: Vector3; force: number; byPlayer: boolean; pieces: Prop[] };
   boom: { at: Vector3; power: number; byPlayer: boolean };
   /** Somebody came back down. */

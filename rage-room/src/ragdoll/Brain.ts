@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { clamp, clamp01, damp, lerp, noise1, Rng, smooth, wrapAngle, yawOf } from '../core/mathx.ts';
 import { Layer, makeHit } from '../physics/PhysicsWorld.ts';
+import type { Surface } from '../physics/surfaces.ts';
 import { Balance } from './Balance.ts';
 import { Bone } from './BodyPlan.ts';
 import { blendPose, makePose, P, type Pose, POSE_SIZE, POSES, type PoseName } from './Pose.ts';
@@ -19,6 +20,8 @@ export interface Hit {
   source: HitSource;
   /** 0 = pillow, 1 = steel. */
   hardness: number;
+  /** What did the hitting. */
+  with?: Surface;
 }
 
 /** How a character carries itself when nobody is hitting it. */
@@ -30,6 +33,7 @@ export type BrainEvent =
   | { type: 'scared' }
   | { type: 'gesture'; name: PoseName }
   | { type: 'step'; urgency: number; left: boolean }
+  | { type: 'died' }
   | { type: 'recovered' };
 
 const GESTURES: Record<Temperament, PoseName[]> = {
@@ -72,6 +76,11 @@ export class Brain {
   held = false;
   /** When false the character stays down until reset. */
   autoRecover = true;
+  /** Not getting up again until reset. */
+  dead = false;
+  /** Blood left, 0..1. Set by the owner; the less there is, the weaker everything gets. */
+  blood = 1;
+  private spasm = 0;
 
   /** World point worth looking at (usually the player's eyes). */
   lookAt: Vector3 | null = null;
@@ -150,15 +159,37 @@ export class Brain {
 
   // ----------------------------------------------------------------------- hits
 
+  /** How bad a blow is, before anybody has felt it. About 1 is a solid bat to the ribs. */
+  severity(h: Hit): number {
+    const tough = Math.sqrt((this.doll.plan.params.mass * this.doll.tuning.mass) / 76);
+    const s = (h.impulse / (130 * tough)) * (0.55 + 0.45 * h.hardness);
+    return s < 0.02 ? 0 : s;
+  }
+
+  /** Both feet still on, and both legs still able to push. */
+  get canStand(): boolean {
+    const d = this.doll;
+    for (let b: number = Bone.ThighL; b <= Bone.FootR; b++) if (!d.attached[b] || d.gone[b] || d.broken[b - 1]) return false;
+    return !this.dead;
+  }
+
+  /** Lights out, permanently. */
+  die(): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.spasm = this.rng.range(2.5, 5);
+    if (this.state === 'out') this.stateTime = 0;
+    else this.knockOut();
+    this.emit({ type: 'died' });
+  }
+
   /** Tells the brain about a blow. The physical impulse is applied by the caller. */
   hit(h: Hit): number {
     const isHead = h.bone === Bone.Head;
     const isTorso = h.bone <= Bone.Chest;
     const isLeg = h.bone >= Bone.ThighL;
-    const tough = Math.sqrt(this.doll.mass / 76);
-    const hard = 0.55 + 0.45 * h.hardness;
-    const severity = (h.impulse / (130 * tough)) * hard;
-    if (severity < 0.02) return 0;
+    const severity = this.severity(h);
+    if (severity === 0 || this.dead) return severity;
 
     this.lastHitBone = h.bone;
     this.pain = Math.min(1.4, this.pain + severity * (isHead ? 1.6 : 1));
@@ -218,6 +249,8 @@ export class Brain {
   reset(position: Vector3, yaw: number): void {
     this.balance.release();
     this.doll.place(position, yaw);
+    this.dead = false;
+    this.blood = 1;
     this.daze = this.pain = this.fear = 0;
     this.failures = 0;
     this.flee = 0;
@@ -243,12 +276,17 @@ export class Brain {
     this.pain *= Math.exp(-1.1 * dt);
     this.fear = Math.max(0, this.fear - dt * 0.09);
     if (this.state === 'stand') this.daze = Math.max(0, this.daze - dt * 0.07);
+    // Running dry: first dizzy, then on the floor, then gone.
+    if (this.blood < 0.62 && !this.dead) {
+      this.daze = Math.max(this.daze, clamp01((0.62 - this.blood) * 2.4));
+      if (this.blood < 0.32 && this.state !== 'out') this.knockOut(8);
+    }
     const doll = this.doll;
     doll.updateMassCentre();
     doll.recoverWeakness(dt);
 
     // Everything asleep and unconscious: nothing to compute.
-    if (this.state === 'out' && !doll.isAwake() && this.timer > dt) {
+    if (this.state === 'out' && !doll.isAwake() && (this.dead || this.timer > dt)) {
       this.timer -= dt;
       return;
     }
@@ -271,7 +309,7 @@ export class Brain {
         break;
     }
 
-    if (this.state !== 'out') doll.drive(this.pose);
+    if (this.state !== 'out' || this.spasm > 0) doll.drive(this.pose);
     this.balance.update(dt);
     doll.applyMuscles();
   }
@@ -288,7 +326,7 @@ export class Brain {
     const woozy = clamp01(this.daze);
     const dummy = this.temperament === 'dummy';
 
-    if (b.verdict !== 'ok') {
+    if (b.verdict !== 'ok' || !this.canStand) {
       this.fall();
       return;
     }
@@ -586,11 +624,66 @@ export class Brain {
 
     if (!this.autoRecover) return;
     this.timer -= dt;
-    if (this.timer <= 0 && doll.comVel.length() < 0.9) this.startRise();
+    if (this.timer > 0 || doll.comVel.length() > 0.9) return;
+    if (this.canStand) this.startRise();
+    else this.crawl(dt);
+  }
+
+  /** No legs to speak of: drag the rest along by the elbows, away from whoever did this. */
+  private crawl(dt: number): void {
+    const doll = this.doll;
+    const chest = doll.part(Bone.Chest);
+    const arm = (o: number): boolean => doll.attached[o + 1] === 1 && !doll.gone[o + 1] && !doll.broken[o - 1] && !doll.broken[o];
+    const left = arm(Bone.UpperArmL);
+    const right = arm(Bone.UpperArmR);
+    if (this.temperament === 'dummy' || (!left && !right) || this.timer < -9) {
+      if (this.timer < -13) this.timer = this.rng.range(1.5, 4);
+      return;
+    }
+    if (this.threat) this.walkYaw = Math.atan2(chest.pos.x - this.threat.x, chest.pos.z - this.threat.z);
+    if (!this.clearAhead(_a.copy(chest.pos).setY(chest.pos.y + 0.5), this.walkYaw, 0.8)) {
+      const turned = this.findClear(_a, this.walkYaw, 1.1);
+      if (turned === null) return;
+      this.walkYaw = turned;
+    }
+    doll.wake();
+    const t = this.clock * 3.1;
+    const reach = Math.sin(t);
+    this.goal.set(POSES.pushUp);
+    this.goal.set(POSES.sprawl.subarray(P.legL), P.legL);
+    for (const [at, r] of [[P.armL, left ? reach : 0], [P.armR, right ? -reach : 0]] as const) {
+      this.goal[at + 1] = this.goal[at + 1]! + r * 0.55;
+      this.goal[at + 2] = this.goal[at + 2]! + r * 0.35;
+    }
+    this.goal[P.neck] = this.goal[P.neck]! - 0.35;
+    this.seek(this.goal, 7, dt);
+    doll.setTone(0.4, 0.6, 0.6, 0.15);
+    // Each stroke of an arm pulls the chest along; friction does the rest.
+    const pull = Math.max(0, left && right ? Math.abs(Math.cos(t)) : left ? Math.cos(t) : -Math.cos(t));
+    _d.set(Math.sin(this.walkYaw), 0.1, Math.cos(this.walkYaw)).multiplyScalar(pull * doll.mass * 11 * (0.4 + 0.6 * this.blood));
+    if (doll.comVel.length() < 0.55) chest.addForce(_d);
+    _up.set(0, 0, 1).applyQuaternion(chest.quat);
+    // Roll onto the front, head first.
+    if (_up.y > -0.5) chest.addTorque(_a.set(0, 1, 0).applyQuaternion(chest.quat).multiplyScalar(26));
+    _up.set(0, 1, 0).applyQuaternion(chest.quat);
+    const off = wrapAngle(this.walkYaw - Math.atan2(_up.x, _up.z));
+    chest.addTorque(_a.set(0, clamp(off, -1, 1) * 22, 0));
   }
 
   private updateOut(dt: number): void {
     this.doll.setTone(0, 0, 0, 0);
+    if (this.dead) {
+      // The nerves take a few seconds to hear about it.
+      if (this.spasm <= 0) return;
+      this.spasm -= dt;
+      const t = this.clock;
+      const jerk = Math.max(0, noise1(t * 5.5, 31) - 0.25) * clamp01(this.spasm * 0.5);
+      this.goal.set(POSES.sprawl);
+      for (const [at, seed] of [[P.legL, 32], [P.legR, 33], [P.armL, 34], [P.armR, 35]] as const) this.goal[at] = this.goal[at]! + noise1(t * 7, seed) * 1.6;
+      this.seek(this.goal, 18, dt);
+      this.doll.setTone(jerk * 0.5, jerk * 0.6, jerk * 1.1, jerk * 0.9);
+      return;
+    }
     if (!this.autoRecover || this.held) return;
     this.timer -= dt;
     if (this.timer <= 0) {
@@ -765,5 +858,6 @@ export class Brain {
 const _hit = makeHit();
 const _p = new Vector3();
 const _d = new Vector3();
+const _a = new Vector3();
 const _up = new Vector3();
 const _down = new Vector3(0, -1, 0);

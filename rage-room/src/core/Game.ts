@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Character } from '../character/Character.ts';
+import { goreRules } from '../character/Injury.ts';
 import type { Bark } from '../character/quips.ts';
 import type { Mood } from '../audio/Voice.ts';
 import { Gadgets } from '../player/Gadgets.ts';
@@ -111,6 +112,7 @@ export class Game {
       s.view.bob = d.headBob;
       s.player.rig.baseFov = d.fov;
       s.clock.hitStopEnabled = d.hitStop;
+      this.houseRules();
       s.renderer.setUserScale(d.resolution);
       const g = -12.5 * d.gravity * this.gravityScale;
       if (Math.abs(s.world.gravity.y - g) > 0.001) s.world.setGravity(g);
@@ -123,7 +125,21 @@ export class Game {
       }
       this.dirty = true;
     });
+    this.houseRules();
+    s.bus.on('death', (e) => {
+      if (!this.mourned) this.onNote(`${e.who.name} has left the company for good. Reset them to undo it.`);
+      this.mourned = true;
+    });
     s.uses.scan(false);
+  }
+
+  private mourned = false;
+
+  /** How bad it may get. */
+  private houseRules(): void {
+    const d = this.s.settings.data;
+    goreRules.dry = d.splatter < 0.02;
+    goreRules.level = goreRules.dry ? 'off' : d.gore;
   }
 
   /** Challenges can make the whole place lighter. */
@@ -306,6 +322,8 @@ export class Game {
   tick(dt: number): void {
     const { player, staff, hands, machines, world, combat, props, fx, input } = this.s;
     const live = this.phase === 'play' || this.phase === 'browse';
+    // Nobody dies in a challenge or on the title screen: they are needed for the next take.
+    goreRules.lethal = this.mode !== null && this.mode.id !== 'challenge';
     player.step(dt, this.phase === 'play' && !this.mode?.hold ? input : STILL);
     staff.eye.copy(live ? player.eyePos : this.s.renderer.camera.position);
     staff.armed = live && hands.armed;
@@ -315,6 +333,7 @@ export class Game {
     machines.step(dt);
     world.step();
     combat.contacts(dt);
+    this.s.bleeding.step(dt);
     props.step(dt);
     fx.step(dt, world.gravity.y);
     if (live) this.mode?.step?.(dt);

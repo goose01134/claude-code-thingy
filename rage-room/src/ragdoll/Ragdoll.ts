@@ -98,8 +98,21 @@ export class Ragdoll implements BodyOwner {
   readonly plan: BodyPlan;
   readonly parts: PhysBody[] = [];
   readonly tuning: RagdollTuning;
-  readonly mass: number;
+  /** Everything still connected to the pelvis. */
+  mass: number;
+  private readonly wholeMass: number;
   private readonly joints: Joint[] = [];
+  /** 1 for bones still connected to the pelvis. */
+  readonly attached = new Uint8Array(BONE_COUNT).fill(1);
+  /** Topmost bone of the piece each bone belongs to: 0 for the body itself. */
+  readonly piece = new Uint8Array(BONE_COUNT);
+  /** 1 for joints that have come apart. */
+  readonly cut = new Uint8Array(15);
+  /** 1 for joints that no longer obey. */
+  readonly broken = new Uint8Array(15);
+  /** 1 for bones that are no longer there. */
+  readonly gone = new Uint8Array(BONE_COUNT);
+  private readonly group: number;
   /** Muscle tone per group, 0 = limp, 1 = fully braced. */
   readonly tone = new Float32Array(6).fill(1);
   /** Temporary weakness per joint from recent hits, 0..1. */
@@ -118,7 +131,7 @@ export class Ragdoll implements BodyOwner {
     this.world = world;
     this.plan = plan;
     this.tuning = tuning;
-    const group = nextGroupId++;
+    const group = (this.group = nextGroupId++);
     const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
     const zero = new Vector3();
     let mass = 0;
@@ -156,7 +169,7 @@ export class Ragdoll implements BodyOwner {
       mass += body.mass;
       this.parts.push(body);
     });
-    this.mass = mass;
+    this.mass = this.wholeMass = mass;
 
     for (const def of plan.joints) {
       const a = this.parts[def.parent]!;
@@ -233,7 +246,9 @@ export class Ragdoll implements BodyOwner {
   updateMassCentre(): void {
     this.com.set(0, 0, 0);
     this.comVel.set(0, 0, 0);
-    for (const p of this.parts) {
+    for (let i = 0; i < BONE_COUNT; i++) {
+      if (!this.attached[i]) continue;
+      const p = this.parts[i]!;
       this.com.addScaledVector(p.pos, p.mass);
       this.comVel.addScaledVector(p.vel, p.mass);
     }
@@ -282,7 +297,10 @@ export class Ragdoll implements BodyOwner {
     for (let i = 0; i < 15; i++) {
       const j = this.joints[i]!;
       const m = MUSCLES[i]!;
-      const tone = clamp01(this.tone[JOINT_GROUP[i]!]! * (1 - this.weak[i]!));
+      if (this.cut[i]) continue;
+      // Nothing answers in a loose limb, and next to nothing beyond a fracture.
+      const nerve = !this.attached[i + 1] || this.gone[i + 1] ? 0 : this.broken[i] ? 0.06 : 1;
+      const tone = clamp01(this.tone[JOINT_GROUP[i]!]! * (1 - this.weak[i]!)) * nerve;
       const on = tone > 0.03 && t.strength > 0.03;
       if (on !== j.on) {
         j.on = on;
@@ -307,7 +325,7 @@ export class Ragdoll implements BodyOwner {
           }
         }
       }
-      const fr = m.limp * t.limpness;
+      const fr = m.limp * t.limpness * (this.broken[i] ? 0.25 : 1);
       if (Math.abs(fr - j.friction) > 0.01) {
         j.friction = fr;
         if (j.ball) j.ball.SetMaxFrictionTorque(fr);
@@ -336,6 +354,7 @@ export class Ragdoll implements BodyOwner {
       const j = b === Bone.Pelvis ? left : Math.min(left, cap);
       part.impulse(_a.copy(dir).multiplyScalar(j), b === bone ? point : undefined);
       left -= j;
+      if (b > 0 && this.cut[b - 1]) break;
     }
   }
 
@@ -355,10 +374,115 @@ export class Ragdoll implements BodyOwner {
     for (let i = 0; i < 15; i++) this.weak[i] = this.weak[i]! * k;
   }
 
+  // ------------------------------------------------------------------- coming apart
+
+  get whole(): boolean {
+    return !this.cut.includes(1) && !this.gone.includes(1);
+  }
+
+  /** The parts that move together with this bone. */
+  *mates(bone: number): Generator<PhysBody> {
+    const top = this.piece[bone];
+    for (let i = 0; i < BONE_COUNT; i++) if (this.piece[i] === top && !this.gone[i]) yield this.parts[i]!;
+  }
+
+  /** Mass of the piece this bone belongs to. */
+  pieceMass(bone: number): number {
+    let m = 0;
+    for (const p of this.mates(bone)) m += p.mass;
+    return m;
+  }
+
+  /** Separates a joint for good. Returns false if it already had been. */
+  sever(joint: number): boolean {
+    if (this.cut[joint] || this.gone[joint + 1]) return false;
+    this.cut[joint] = 1;
+    this.world.system.RemoveConstraint(this.joints[joint]!.constraint);
+    this.relink();
+    this.wake();
+    return true;
+  }
+
+  /** A bone and everything beyond it ceases to exist, as far as anyone can tell. */
+  burst(bone: number): boolean {
+    if (this.gone[bone]) return false;
+    for (let i = bone; i < BONE_COUNT; i++) {
+      if (i !== bone && !this.gone[BONE_PARENT[i]!]) continue;
+      if (this.cut[i - 1]) continue;
+      this.gone[i] = 1;
+      this.parts[i]!.setLayer(Layer.Ghost);
+    }
+    this.relink();
+    return true;
+  }
+
+  /** The joint stops holding the limb straight, or in the right direction. */
+  fracture(joint: number): boolean {
+    if (this.broken[joint] || this.cut[joint]) return false;
+    this.broken[joint] = 1;
+    this.limits(joint, true);
+    this.wake();
+    return true;
+  }
+
+  private limits(joint: number, broken: boolean): void {
+    const j = this.joints[joint]!;
+    const def = this.plan.joints[joint]!;
+    if (def.type === 'hinge') j.hinge!.SetLimits(broken ? -1.25 : def.min, broken ? 2.95 : def.max);
+    else {
+      const k = broken ? 1.5 : 1;
+      j.ball!.SetPlaneHalfConeAngle(Math.min(2.4, def.swingPlane * k));
+      j.ball!.SetNormalHalfConeAngle(Math.min(2.4, def.swingNormal * k));
+      j.ball!.SetTwistMinAngle(-Math.min(2.6, def.twist * k));
+      j.ball!.SetTwistMaxAngle(Math.min(2.6, def.twist * k));
+    }
+  }
+
+  /** Works out what is still connected to what. */
+  private relink(): void {
+    this.mass = 0;
+    for (let i = 0; i < BONE_COUNT; i++) {
+      const p = this.parts[i]!;
+      const top = i === 0 ? 0 : this.cut[i - 1] ? i : this.piece[BONE_PARENT[i]!]!;
+      if (top !== this.piece[i]) {
+        this.piece[i] = top;
+        // Pieces of one person bump into each other like anything else.
+        p.body.GetCollisionGroup().SetGroupID(top === 0 ? this.group : nextGroupId + top);
+      }
+      this.attached[i] = top === 0 ? 1 : 0;
+      if (top === 0) this.mass += p.mass;
+    }
+    nextGroupId += BONE_COUNT;
+    this.updateMassCentre();
+  }
+
+  /** Puts everything back together. The parts must already be in the right place. */
+  private mend(): void {
+    for (let i = 0; i < 15; i++) {
+      if (this.cut[i]) {
+        this.cut[i] = 0;
+        this.world.system.AddConstraint(this.joints[i]!.constraint);
+      }
+      if (this.broken[i]) {
+        this.broken[i] = 0;
+        this.limits(i, false);
+      }
+    }
+    for (let i = 0; i < BONE_COUNT; i++) {
+      if (this.gone[i]) {
+        this.gone[i] = 0;
+        this.parts[i]!.setLayer(Layer.Ragdoll);
+      }
+    }
+    this.relink();
+    this.mass = this.wholeMass;
+  }
+
   /** Largest gap between joint anchors, in metres. Should stay within a few mm. */
   worstJointGap(): number {
     let worst = 0;
-    this.plan.joints.forEach((def) => {
+    this.plan.joints.forEach((def, i) => {
+      if (this.cut[i]) return;
       const a = this.parts[def.parent]!;
       const b = this.parts[def.child]!;
       _a.copy(def.pos).sub(this.plan.bones[def.parent]!.center).applyQuaternion(a.quat).add(a.pos);
@@ -378,6 +502,17 @@ export class Ragdoll implements BodyOwner {
       .add(this.plan.bones[bone]!.center);
   }
 
+  /** World direction to the bind-pose space of the given bone. */
+  toBindDir(bone: number, world: Vector3, out: Vector3): Vector3 {
+    return out.copy(world).applyQuaternion(_q2.copy(this.parts[bone]!.quat).invert());
+  }
+
+  /** Bind-pose point of a bone to where it is now. */
+  fromBind(bone: number, bind: Vector3, out: Vector3): Vector3 {
+    const p = this.parts[bone]!;
+    return out.copy(bind).sub(this.plan.bones[bone]!.center).applyQuaternion(p.quat).add(p.pos);
+  }
+
   /** Puts the whole body back into its bind pose at a location. */
   place(position: Vector3, yaw: number): void {
     const rot = _q2.setFromAxisAngle(_y, yaw).clone();
@@ -385,6 +520,7 @@ export class Ragdoll implements BodyOwner {
       _a.copy(this.plan.bones[i]!.center).applyQuaternion(rot).add(position);
       p.teleport(_a, rot);
     });
+    this.mend();
     for (const j of this.joints) j.constraint.ResetWarmStart();
     this.weak.fill(0);
     this.updateMassCentre();
@@ -395,14 +531,16 @@ export class Ragdoll implements BodyOwner {
   }
 
   isAwake(): boolean {
-    return this.parts[0]!.isAwake();
+    if (this.parts[0]!.isAwake()) return true;
+    for (let i = 1; i < BONE_COUNT; i++) if (this.piece[i] === i && this.parts[i]!.isAwake()) return true;
+    return false;
   }
 
   destroy(): void {
-    for (const j of this.joints) {
-      this.world.system.RemoveConstraint(j.constraint);
+    this.joints.forEach((j, i) => {
+      if (!this.cut[i]) this.world.system.RemoveConstraint(j.constraint);
       j.constraint.Release();
-    }
+    });
     this.joints.length = 0;
     for (const p of this.parts) this.world.removeBody(p);
   }

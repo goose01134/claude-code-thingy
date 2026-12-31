@@ -119,16 +119,18 @@ class ForceGlove implements Gadget {
       prop.hung = false;
       this.c.props.freeze(prop, false);
     }
-    const body = who ? who.chest : b;
-    const mass = who ? 34 : body.mass;
+    // A stray arm is a thing, not a person.
+    const limb = who && !who.doll.attached[b.tag] ? who : null;
+    const body = who && !limb ? who.chest : b;
+    const mass = limb ? limb.doll.pieceMass(b.tag) : who ? 34 : body.mass;
     const w = clamp(14 - mass / 22, 5, 14);
     const tether = new Tether(world, body);
     tether.setLinear(mass * w * w, 2 * 0.9 * w * mass, Math.max(1100, Math.min(9000, mass * 65)));
-    if (who) tether.setAngular(0.01, 3, 70);
+    if (who && !limb) tether.setAngular(0.01, 3, 70);
     else tether.setAngular(0.01, clamp(mass * 0.12, 0.02, 14), Math.max(3, mass * 2));
     tether.setTarget(body.pos);
     tether.setEnabled(true);
-    if (who) {
+    if (who && !limb) {
       who.brain.held = true;
       who.brain.fall();
       who.say('grabbed', 0.6);
@@ -162,7 +164,7 @@ class ForceGlove implements Gadget {
     const { player, world, sound, fx, view, settings, bus } = this.c;
     const h = this.held!;
     this.release();
-    const mass = h.who ? 76 : h.body.mass;
+    const mass = h.who ? h.who.doll.pieceMass(h.body.tag) : h.body.mass;
     const speed = 21 * Math.min(1, (9 / mass) ** 0.38) * settings.data.force;
     const far = world.raycast(player.eyePos, player.forward, 40, Layer.QueryAim, _hit, [h.body]) ? _hit.distance : 40;
     _d.copy(player.eyePos).addScaledVector(player.forward, Math.max(3, far)).sub(h.body.pos).normalize();
@@ -170,7 +172,7 @@ class ForceGlove implements Gadget {
     _d.normalize();
     if (h.who) {
       h.who.lastTouch = world.time;
-      for (const p of h.who.doll.parts) p.impulse(_a.copy(_d).multiplyScalar(speed).sub(p.vel).multiplyScalar(p.mass * 0.95));
+      for (const p of h.who.doll.mates(h.body.tag)) p.impulse(_a.copy(_d).multiplyScalar(speed).sub(p.vel).multiplyScalar(p.mass * 0.95));
     } else h.body.setVelocity(_a.copy(_d).multiplyScalar(speed));
     touch(h.body, world.time);
     view.thrust = 1;

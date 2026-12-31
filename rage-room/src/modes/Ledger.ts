@@ -52,6 +52,8 @@ const ARM = ['mouse arm', 'typing injury', 'funny bone, not funny', 'sleeve dama
 const LEG = ['reduced mobility', 'a swift appraisal', 'shin review', 'trouser damage'];
 const HARD = ['made redundant', 'restructured', 'relocated', 'let go', 'actioned immediately', 'downsized'];
 const DUMMY = ['normal wear', 'within tolerance', 'as designed', 'calibration'];
+const LOST = ['severance package', 'headcount reduction', 'hands-off management', 'a leaner structure', 'cutting to the bone', 'went to pieces'];
+const GONE = ['position eliminated', 'permanent leave', 'left to pursue other interests', 'end of contract', 'terminated'];
 const NAPS = ['unplanned leave', 'out of office', 'long lunch', 'power nap', 'gardening leave'];
 
 /** Everything that happened this session, with prices. */
@@ -60,6 +62,9 @@ export class Ledger {
   broken = 0;
   hits = 0;
   knockouts = 0;
+  /** Things that came off people. */
+  severed = 0;
+  deaths = 0;
   throws = 0;
   booms = 0;
   /** Biggest single blow, N*s. */
@@ -124,6 +129,17 @@ export class Ledger {
       const words = dummy ? DUMMY : e.severity > 1.15 ? HARD : injury(e.bone);
       this.add({ text: `${e.who.name}, ${rng.pick(words)}`, amount, kind: 'person', key: `hit:${e.who.name}`, count: 1, at: e.at }, 1.1);
     });
+    bus.on('sever', (e) => {
+      if (!this.active || !e.byPlayer) return;
+      this.severed++;
+      const dummy = e.who.look.temperament === 'dummy';
+      this.add({ text: `${e.who.name}, ${dummy ? 'spare parts' : rng.pick(LOST)}`, amount: dummy ? 90 : 900, kind: 'person', key: `sever:${e.who.name}`, count: 1, at: e.at }, 1.4);
+    });
+    bus.on('death', (e) => {
+      if (!this.active || !e.byPlayer) return;
+      this.deaths++;
+      this.add({ text: `${e.who.name}, ${rng.pick(GONE)}`, amount: 2500, kind: 'knockout', key: `rip:${e.who.name}`, count: 1, at: e.at }, 0);
+    });
     bus.on('knockout', (e) => {
       if (!this.active || !e.byPlayer) return;
       this.knockouts++;
@@ -133,7 +149,7 @@ export class Ledger {
   }
 
   reset(): void {
-    this.total = this.broken = this.hits = this.knockouts = this.throws = this.booms = 0;
+    this.total = this.broken = this.hits = this.severed = this.deaths = this.knockouts = this.throws = this.booms = 0;
     this.hardest = this.flight = this.time = 0;
     this.hardestWho = this.flightWho = '';
     this.chain = this.bestChain = this.chainLeft = this.chainStep = this.chainValue = 0;

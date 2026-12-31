@@ -44,6 +44,11 @@ export class Face {
   /** Set by the voice each frame, 0..1. */
   voice = 0;
 
+  /** How far the lights are out, 0..1. */
+  get gone(): number {
+    return this.ko;
+  }
+
   constructor(brain: Brain, uniforms: FaceUniforms) {
     this.brain = brain;
     this.u = uniforms;

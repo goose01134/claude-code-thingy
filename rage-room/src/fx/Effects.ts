@@ -8,11 +8,12 @@ import type { GameRenderer } from '../render/Renderer.ts';
 import type { Spray } from '../world/kit.ts';
 import { Marks } from './Marks.ts';
 import { Bits, Drops, floorUnder, Puffs, Sparks } from './Particles.ts';
+import { setTissue } from '../character/Stumps.ts';
 import { createMarkAtlas, createPuffAtlas, MARK } from './textures.ts';
 
 /** What the red stuff is, for players who would rather it were not red. */
 export const LIQUIDS: Record<SplatterStyle, { drop: string; mark: string; mist: string; metal: number; rough: number }> = {
-  red: { drop: '#a00a12', mark: '#7c060c', mist: '#8a0d12', metal: 0, rough: 0.14 },
+  red: { drop: '#7a0509', mark: '#650407', mist: '#6d070b', metal: 0, rough: 0.12 },
   ink: { drop: '#15161d', mark: '#0c0d13', mist: '#22242c', metal: 0, rough: 0.1 },
   slime: { drop: '#59c92f', mark: '#3f9a20', mist: '#6fd143', metal: 0, rough: 0.12 },
   gold: { drop: '#f0b030', mark: '#c98a1c', mist: '#f2c35a', metal: 1, rough: 0.22 },
@@ -45,13 +46,14 @@ export class Effects {
   readonly spark: Sparks;
   readonly chunks = new Bits('chunk', 620);
   readonly sheets = new Bits('sheet', 420);
+  readonly gib = new Bits('gib', 200);
   private readonly world: PhysicsWorld;
   private readonly renderer: GameRenderer;
   private readonly settings: Settings;
   private readonly flashes = [new Flash(), new Flash()];
   private flashNext = 0;
   private readonly ink = new Color();
-  private readonly mist = new Color();
+  private readonly mist_ = new Color();
   private liquidMetal = 0;
 
   constructor(world: PhysicsWorld, scene: Scene, renderer: GameRenderer, settings: Settings) {
@@ -62,7 +64,7 @@ export class Effects {
     this.drops = new Drops(world);
     this.puffs = new Puffs(createPuffAtlas());
     this.spark = new Sparks();
-    this.group.add(this.marks.mesh, this.drops.mesh, this.chunks.mesh, this.sheets.mesh, this.puffs.mesh, this.spark.mesh);
+    this.group.add(this.marks.mesh, this.drops.mesh, this.chunks.mesh, this.sheets.mesh, this.gib.mesh, this.puffs.mesh, this.spark.mesh);
     for (const f of this.flashes) this.group.add(f.light);
     scene.add(this.group);
     this.drops.onLand = (at, n, v, size, body) => this.land(at, n, v, size, body);
@@ -72,8 +74,9 @@ export class Effects {
       this.drops.material.metalness = l.metal;
       this.drops.material.roughness = l.rough;
       this.ink.set(l.mark);
-      this.mist.set(l.mist);
+      this.mist_.set(l.mist);
       this.liquidMetal = l.metal;
+      setTissue(l.mark, s.splatterStyle === 'red' ? null : l.drop);
       this.marks.life = s.marks >= 300 ? 1e6 : s.marks;
     });
   }
@@ -106,7 +109,7 @@ export class Effects {
     const m = Math.round((2 + 3 * a) * Math.min(1, k));
     for (let i = 0; i < m; i++) {
       _v.copy(dir).multiplyScalar(rng.range(0.5, 2.4)).add(_w.set(rng.range(-0.6, 0.6), rng.range(-0.2, 0.7), rng.range(-0.6, 0.6)));
-      this.puffs.add({ at, vel: _v, size: 0.045 + 0.05 * a * rng.next(), grow: 3.2, life: rng.range(0.16, 0.34), color: this.mist, alpha: 0.34, drag: 5 });
+      this.puffs.add({ at, vel: _v, size: 0.045 + 0.05 * a * rng.next(), grow: 3.2, life: rng.range(0.16, 0.34), color: this.mist_, alpha: 0.34, drag: 5 });
     }
     // A wall close behind catches a proper splat.
     if (a > 0.35) {
@@ -128,11 +131,101 @@ export class Effects {
     } else this.marks.add({ at, normal, size: s, cell: rng.pick(MARK.drops), color: this.ink, metal: this.liquidMetal, body });
   }
 
+  // ---------------------------------------------------------------- worse than red
+
+  private get wetness(): number {
+    return this.settings.data.splatter;
+  }
+
+  /** An artery: a coherent jet rather than a spray. Call every step while it lasts. */
+  spurt(at: Vector3, dir: Vector3, power: number, carry: Vector3): void {
+    const n = Math.min(4, Math.round((1 + 2.4 * power) * Math.min(1.5, this.wetness) + rng.next() * 0.6));
+    for (let i = 0; i < n; i++) {
+      _v.copy(dir).multiplyScalar((0.7 + 2.5 * power) * rng.range(0.82, 1.08));
+      _v.add(_w.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(0.16 + 0.12 * power)).add(carry);
+      _p.copy(at).addScaledVector(_v, rng.range(0, 0.016));
+      this.drops.add(_p, _v, rng.range(0.0032, 0.0085) * (0.75 + 0.35 * power));
+    }
+  }
+
+  /** One drop letting go. */
+  drip(at: Vector3, carry: Vector3): void {
+    if (this.wetness <= 0) return;
+    this.drops.add(at, _v.copy(carry).multiplyScalar(0.8), rng.range(0.0042, 0.0074));
+  }
+
+  /** A pool that keeps growing for a while. */
+  pool(at: Vector3, normal: Vector3, size: number, seconds: number): void {
+    if (this.wetness <= 0) return;
+    this.marks.add({ at, normal, size: size * Math.min(1.35, 0.5 + 0.5 * this.wetness), cell: MARK.pool, color: this.ink, metal: this.liquidMetal, spread: seconds, dry: 150, alpha: 0.98, blood: true, life: this.marks.life * 1.4 });
+  }
+
+  /** Something wet was dragged over this. */
+  smear(at: Vector3, normal: Vector3, along: Vector3, width: number, strength: number): void {
+    if (this.wetness <= 0) return;
+    // Same stamp every time would show: vary the width, the place, the end that leads and how wet it is.
+    const w = width * rng.range(0.7, 1.2);
+    _w.set(along.z, 0, -along.x).normalize().multiplyScalar(rng.range(-0.18, 0.18) * width);
+    _p.copy(at).add(_w);
+    _j3.copy(along).multiplyScalar(rng.chance(0.5) ? 1 : -1);
+    this.marks.add({ at: _p, normal, size: w, stretch: clamp(0.24 / w, 1, 2.6), along: _j3, cell: MARK.smear, color: this.ink, metal: this.liquidMetal, alpha: (0.25 + 0.65 * strength) * rng.range(0.45, 1), wet: 0.75, dry: 20, spread: 0.03, blood: strength > 0.6 });
+  }
+
+  /** A shoe that has been standing in it. */
+  print(at: Vector3, yaw: number, left: boolean, strength: number): void {
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const side = left ? -0.095 : 0.095;
+    _p.set(at.x - fz * side, at.y, at.z + fx * side);
+    if (!this.world.raycast(_v.copy(_p).setY(at.y + 0.2), _down, 0.5, Layer.QuerySolid, _hit)) return;
+    _w.set(fx - fz * side * 0.9, 0, fz + fx * side * 0.9);
+    this.marks.add({ at: _hit.point, normal: _hit.normal, size: 0.31, along: _w, cell: MARK.shoe, color: this.ink, metal: this.liquidMetal, alpha: 0.2 + 0.75 * strength, wet: 0.5 * strength, dry: 14, spread: 0.02, body: _hit.body });
+  }
+
+  /** Lumps of flesh, chips of bone, and the wet that comes with them. */
+  gibs(at: Vector3, dir: Vector3, count: number, size: number, speed: number, bone = 0.25): void {
+    const k = Math.min(1.5, 0.4 + 0.6 * this.wetness);
+    const floor = floorUnder(this.world, at);
+    for (let i = 0; i < count * k; i++) {
+      this.scatter(dir, speed);
+      _v.y += rng.range(0, 1.4);
+      const s = size * rng.range(0.35, 1.2);
+      if (rng.chance(bone)) {
+        _s.set(s * rng.range(0.15, 0.5), s * 0.16, s * rng.range(0.3, 1));
+        this.chunks.add(at, _v, _s, _c.set('#c9ab7c').lerp(this.ink, rng.range(0.2, 0.75)), 45, floor);
+      } else {
+        _s.set(s * rng.range(0.7, 1.4), s * rng.range(0.5, 1), s * rng.range(0.7, 1.5));
+        _c.copy(this.ink).lerp(_j.set(this.settings.data.splatterStyle === 'red' ? '#a8322a' : '#ffffff'), rng.range(0, 0.3)).multiplyScalar(rng.range(0.5, 1.15));
+        this.gib.add(at, _v, _s, _c, 60, floor);
+      }
+      // Each one leaves something behind where it goes.
+      if (rng.chance(0.7)) this.drops.add(at, _w.copy(_v).multiplyScalar(rng.range(0.8, 1.05)), rng.range(0.005, 0.011));
+    }
+  }
+
+  teeth(at: Vector3, dir: Vector3, count: number): void {
+    const floor = floorUnder(this.world, at);
+    for (let i = 0; i < count; i++) {
+      this.scatter(dir, 1.9);
+      _v.y += 0.8;
+      this.chunks.add(at, _v, _s.set(0.0065, 0.0065, 0.0105), _c.set('#efe6cf'), 90, floor);
+    }
+  }
+
+  /** The air itself turns red for a moment. */
+  mist(at: Vector3, dir: Vector3, amount: number): void {
+    if (this.wetness <= 0) return;
+    for (let i = 0; i < 4 + 6 * amount; i++) {
+      _v.set(rng.range(-1, 1), rng.range(-0.4, 1), rng.range(-1, 1)).multiplyScalar(1.5 * amount).addScaledVector(dir, rng.range(0.4, 2.6));
+      this.puffs.add({ at, vel: _v, size: rng.range(0.05, 0.13) * (0.7 + 0.5 * amount), grow: rng.range(2.4, 4), life: rng.range(0.3, 0.8), color: this.mist_, alpha: 0.2, drag: 4.5, rise: -0.5 });
+    }
+  }
+
   /** A full-size mark where somebody met a surface. */
   mark(at: Vector3, normal: Vector3, size: number, body?: PhysBody | null, spread = 0.09): void {
     if (this.settings.data.splatter <= 0) return;
     const limit = body?.dynamic ? 0.09 : 0.42;
-    this.marks.add({ at, normal, size: Math.min(size * 2, limit * 2), cell: rng.chance(0.6) ? rng.pick(MARK.drops) : rng.pick(MARK.blot), color: this.ink, metal: this.liquidMetal, body, spread });
+    this.marks.add({ at, normal, size: Math.min(size * 2, limit * 2), cell: rng.pick(MARK.blot), color: this.ink, metal: this.liquidMetal, body, spread });
   }
 
   /** Chipped, cracked masonry. */
@@ -423,6 +516,7 @@ export class Effects {
     this.spark.render(dt, gravity);
     this.chunks.render(dt, gravity);
     this.sheets.render(dt, gravity);
+    this.gib.render(dt, gravity);
     this.marks.render(alpha, dt);
     for (const f of this.flashes) {
       if (f.life <= 0) {
@@ -442,6 +536,7 @@ export class Effects {
     this.spark.clear();
     this.chunks.clear();
     this.sheets.clear();
+    this.gib.clear();
   }
 }
 
@@ -454,3 +549,5 @@ const _s = new Vector3();
 const _c = new Color();
 const _j = new Color();
 const _up = new Vector3(0, 1, 0);
+const _down = new Vector3(0, -1, 0);
+const _j3 = new Vector3();

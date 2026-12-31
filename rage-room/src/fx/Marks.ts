@@ -13,7 +13,7 @@ import {
 import { clamp01 } from '../core/mathx.ts';
 import type { PhysBody } from '../physics/PhysBody.ts';
 
-const MAX = 720;
+const MAX = 1000;
 
 interface Mark {
   live: boolean;
@@ -28,6 +28,10 @@ interface Mark {
   /** Grows to full size over this many seconds. */
   spread: number;
   settled: boolean;
+  /** Seconds to go from wet to dry. */
+  dry: number;
+  /** Somebody could step in this. */
+  blood: boolean;
 }
 
 /**
@@ -56,10 +60,11 @@ export class Marks {
     m.onBeforeCompile = (s) => {
       s.uniforms.uMarks = { value: atlas };
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aCell;\nattribute vec3 aLook;\nvarying vec2 vCell;\nvarying vec3 vLook;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = (aCell + uv) * 0.25;\nvLook = aLook;');
+        .replace('#include <common>', '#include <common>\nattribute vec2 aCell;\nattribute vec3 aLook;\nvarying vec2 vCell;\nvarying vec3 vLook;\nvarying float vWide;')
+        // A drop stands up less than a puddle.
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = (aCell + uv) * 0.25;\nvLook = aLook;\nvWide = clamp(length(instanceMatrix[0].xyz) * 3.0, 0.08, 1.0);');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uMarks;\nvarying vec2 vCell;\nvarying vec3 vLook;\nvec4 mk; float mkH;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uMarks;\nvarying vec2 vCell;\nvarying vec3 vLook;\nvarying float vWide;\nvec4 mk; float mkH;')
         .replace(
           '#include <map_fragment>',
           `mk = texture2D(uMarks, vCell);
@@ -77,7 +82,7 @@ export class Marks {
           '#include <normal_fragment_maps>',
           `{
   vec3 dpx = dFdx(-vViewPosition); vec3 dpy = dFdy(-vViewPosition);
-  float bump = mkH * 0.006 * vLook.y;
+  float bump = mkH * 0.006 * vLook.y * vWide;
   float hx = dFdx(bump); float hy = dFdy(bump);
   vec3 r1 = cross(dpy, normal); vec3 r2 = cross(normal, dpx);
   float det = dot(dpx, r1);
@@ -93,7 +98,7 @@ export class Marks {
     this.mesh.renderOrder = 2;
     this.mesh.name = 'marks';
     for (let i = 0; i < MAX; i++) {
-      this.list.push({ live: false, age: 0, life: 0, size: new Vector3(), wet: 1, alpha: 1, body: null, pos: new Vector3(), quat: new Quaternion(), spread: 0.1, settled: true });
+      this.list.push({ live: false, age: 0, life: 0, size: new Vector3(), wet: 1, alpha: 1, body: null, pos: new Vector3(), quat: new Quaternion(), spread: 0.1, settled: true, dry: 28, blood: false });
       this.mesh.setMatrixAt(i, _zero);
       this.mesh.setColorAt(i, _c.set('#fff'));
     }
@@ -119,6 +124,8 @@ export class Marks {
     turn?: number;
     spread?: number;
     life?: number;
+    dry?: number;
+    blood?: boolean;
   }): void {
     const i = this.next;
     this.next = (i + 1) % MAX;
@@ -130,6 +137,8 @@ export class Marks {
     m.alpha = o.alpha ?? 0.96;
     m.spread = o.spread ?? 0.09;
     m.settled = false;
+    m.dry = o.dry ?? 28;
+    m.blood = o.blood ?? false;
     m.size.set(o.size, o.size * (o.stretch ?? 1), 1);
     _n.copy(o.normal).normalize();
     if (o.along) {
@@ -189,7 +198,7 @@ export class Marks {
       }
       // Wet for a few seconds, dry over the next half minute, gone at the end.
       const left = m.life - m.age;
-      const wet = m.wet * clamp01(1 - (m.age - 3) / 28);
+      const wet = m.wet * clamp01(1 - (m.age - 3) / m.dry);
       const a = m.alpha * clamp01(left / 5);
       if (Math.abs(a - this.look.getX(i)) > 0.004 || Math.abs(wet - this.look.getY(i)) > 0.01) {
         this.look.setX(i, a);
@@ -199,6 +208,20 @@ export class Marks {
     }
     if (moved) this.mesh.instanceMatrix.needsUpdate = true;
     if (looked) this.look.needsUpdate = true;
+  }
+
+  /** How bloody the floor is at this point, 0..1. */
+  underfoot(at: Vector3): number {
+    let most = 0;
+    for (const m of this.list) {
+      if (!m.live || !m.blood || m.body || Math.abs(m.pos.y - at.y) > 0.15) continue;
+      const k = m.age < m.spread * 4 ? 0.35 + 0.65 * (1 - Math.exp(-m.age / m.spread)) : 1;
+      const r = m.size.x * 0.4 * k;
+      if (r < 0.05) continue;
+      const d = Math.hypot(m.pos.x - at.x, m.pos.z - at.z);
+      if (d < r + 0.04) most = Math.max(most, clamp01(r * 4) * clamp01(1.3 - m.age / (m.dry * 1.4)));
+    }
+    return most;
   }
 
   get count(): number {

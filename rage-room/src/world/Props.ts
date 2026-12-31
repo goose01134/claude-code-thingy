@@ -59,6 +59,8 @@ export class Prop implements BodyOwner {
   tint = '#ffffff';
   /** Drawn in front of the world, for things in the player's hands. */
   near = false;
+  /** How much of somebody else is on it, 0..1. */
+  blood = 0;
   age = 0;
   dying = -1;
   removed = false;
@@ -573,10 +575,26 @@ export class PropSystem {
     this.paint(p);
   }
 
+  /** Gets blood on something. */
+  bloody(p: Prop, amount: number): void {
+    if (p.removed || p.blood >= 1) return;
+    p.blood = Math.min(1, p.blood + amount);
+    this.paint(p);
+  }
+
+  /** The mop. */
+  wash(): void {
+    for (const p of this.list) {
+      if (!p.blood) continue;
+      p.blood = 0;
+      this.paint(p);
+    }
+  }
+
   /** Instance colour; the alpha channel tells the shader what is in the player's hands. */
   private paint(p: Prop): void {
     _c.set(p.tint);
-    _rgba.set(_c.r, _c.g, _c.b, p.near ? 2 : 1);
+    _rgba.set(_c.r, _c.g, _c.b, (p.near ? 2 : 1) + 0.4 * p.blood);
     if (p.solidId >= 0) this.solid.setColorAt(p.solidId, _rgba);
     if (p.clearId >= 0) this.clear.setColorAt(p.clearId, _rgba);
   }

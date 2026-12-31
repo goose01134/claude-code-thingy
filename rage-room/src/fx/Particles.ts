@@ -39,7 +39,7 @@ const _hit = makeHit();
 
 // ------------------------------------------------------------------------ drops
 
-const DROPS = 560;
+const DROPS = 760;
 interface Drop {
   live: boolean;
   p: Vector3;
@@ -455,7 +455,7 @@ void main() {
 
 // ------------------------------------------------------------------------- bits
 
-export type BitKind = 'chunk' | 'sheet';
+export type BitKind = 'chunk' | 'sheet' | 'gib';
 interface Bit {
   live: boolean;
   p: Vector3;
@@ -504,6 +504,18 @@ export class Bits {
       g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
       g.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3));
       g.setIndex(idx);
+    } else if (kind === 'gib') {
+      // A lump of something that used to be attached to something else.
+      g = new IcosahedronGeometry(0.6, 3);
+      const p = g.attributes.position!;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        const y = p.getY(i);
+        const z = p.getZ(i);
+        const k = 1 + 0.3 * Math.sin(x * 9.1 + y * 5.3) + 0.26 * Math.sin(y * 8.7 - z * 6.1 + 1.3) + 0.17 * Math.sin(z * 17 + x * 13) + 0.1 * Math.sin(y * 29 + z * 23);
+        p.setXYZ(i, x * k, y * k * 0.8, z * k);
+      }
+      g.computeVertexNormals();
     } else {
       g = new BoxGeometry(1, 1, 1);
       // Knock the corners about so chips never look like dice.
@@ -517,7 +529,7 @@ export class Bits {
       }
       g.computeVertexNormals();
     }
-    const m = new MeshStandardMaterial({ roughness: 0.75, side: kind === 'sheet' ? DoubleSide : FrontSide });
+    const m = new MeshStandardMaterial({ roughness: kind === 'gib' ? 0.32 : 0.75, side: kind === 'sheet' ? DoubleSide : FrontSide });
     this.mesh = new InstancedMesh(g, m, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;

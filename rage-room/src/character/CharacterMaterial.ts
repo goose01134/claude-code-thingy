@@ -1,11 +1,8 @@
 import { CanvasTexture, Color, MeshStandardMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three';
 import type { Look } from './looks.ts';
 import type { FaceSpec } from './CharacterMesh.ts';
-
-export const MAX_STAINS = 20;
-
-/** Colour of the splatter, shared by every character, decal and droplet. */
-export const splatterColor = { value: new Color('#a50d12') };
+import { DENT, FLESH, splatterColor, tissue, WOUNDS } from './Flesh.ts';
+import { MAX_WOUNDS } from './Injury.ts';
 
 const srgb = (c: string): Color => new Color(c);
 
@@ -21,9 +18,21 @@ export interface FaceUniforms {
 
 export interface CharacterUniforms extends FaceUniforms {
   uTime: { value: number };
-  uStain: { value: Vector4[] };
-  uWet: { value: Float32Array };
-  uStainN: { value: number };
+  /** Bind position, radius. */
+  uW0: { value: Vector4[] };
+  /** Depth (negative: bruise), soaked radius, burn, wetness. */
+  uW1: { value: Vector4[] };
+  /** Direction of the blow, kind. */
+  uW2: { value: Vector4[] };
+  /** Direction the blood runs, length of the trickles. */
+  uW3: { value: Vector4[] };
+  uWoundN: { value: number };
+  /** Nosebleed, bloody mouth, left black eye, right black eye. */
+  uHurtA: { value: Vector4 };
+  /** Teeth missing, lights out, pallor, bloodshot. */
+  uHurtB: { value: Vector4 };
+  /** 1 when injuries look like injuries, 0 for the cartoon version. */
+  uReal: { value: number };
   uFlash: { value: number };
 }
 
@@ -32,10 +41,10 @@ attribute vec4 aMat;
 varying vec3 vBind;
 varying vec3 vBindN;
 varying vec4 vMat;
+${DENT}
 `;
 
 const FRAG_HEAD = /* glsl */ `
-#define MAX_STAINS ${MAX_STAINS}
 varying vec3 vBind;
 varying vec3 vBindN;
 varying vec4 vMat;
@@ -54,26 +63,12 @@ uniform vec4 uFaceA;
 uniform vec4 uFaceB;
 uniform float uTime;
 uniform sampler2D uPrint;
-uniform vec4 uStain[MAX_STAINS];
-uniform float uWet[MAX_STAINS];
-uniform int uStainN;
-uniform vec3 uGoo;
+uniform vec4 uHurtA;
+uniform vec4 uHurtB;
+uniform float uReal;
 uniform float uFlash;
-
-float cHash(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
-float cNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(cHash(i), cHash(i + vec3(1,0,0)), f.x), mix(cHash(i + vec3(0,1,0)), cHash(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(cHash(i + vec3(0,0,1)), cHash(i + vec3(1,0,1)), f.x), mix(cHash(i + vec3(0,1,1)), cHash(i + vec3(1,1,1)), f.x), f.y),
-    f.z);
-}
+${FLESH}
+${WOUNDS}
 float aaStep(float edge, float v) {
   float w = max(fwidth(v), 1e-5);
   return smoothstep(edge - w, edge + w, v);
@@ -95,7 +90,6 @@ float roundel(vec2 q, float r) {
   return max(ring, quad);
 }
 
-struct Skinned { vec3 color; float rough; float metal; float height; };
 
 Skinned shadeCharacter(vec3 base) {
   Skinned o;
@@ -108,6 +102,7 @@ Skinned shadeCharacter(vec3 base) {
   vec3 h = (vBind - uHead) / uHeadScale;
   vec3 b = vBind / uScale;
   float side = h.x >= 0.0 ? 1.0 : -1.0;
+  float faceBlood = 0.0;
 
   if (part == 2) {
     // ------------------------------------------------------------- eyeballs
@@ -115,12 +110,17 @@ Skinned shadeCharacter(vec3 base) {
     vec3 c = mix(vec3(0.94, 0.925, 0.9), vec3(0.8, 0.56, 0.52), smoothstep(0.55, 1.1, length(d.xy)) * 0.4);
     vec3 g = normalize(vec3(uEyes.z - 0.05 * side, uEyes.w, 1.0));
     float a = acos(clamp(dot(d, g), -1.0, 1.0));
-    float ko = smoothstep(0.4, 0.6, uFaceB.y);
-    float dz = smoothstep(0.35, 0.6, uFaceB.z) * (1.0 - ko);
+    float cartoon = 1.0 - uReal;
+    float ko = smoothstep(0.4, 0.6, uFaceB.y) * cartoon;
+    float dz = smoothstep(0.35, 0.6, uFaceB.z) * (1.0 - ko) * cartoon;
+    float swollen = (side > 0.0 ? uHurtA.z : uHurtA.w) * uReal;
+    // Burst vessels creep in from the corners.
+    float vein = smoothstep(0.52, 0.7, cNoise(vec3(d.xy * vec2(3.0, 11.0), side * 7.0) + 3.0)) * smoothstep(0.35, 0.95, length(d.xy));
+    c = mix(c, vec3(0.5, 0.05, 0.04), clamp(vein * uHurtB.w * 0.9 + swollen * 0.42, 0.0, 0.9));
     vec3 ic = uIris * (0.6 + 0.75 * smoothstep(0.12, 0.4, a));
     ic *= 1.0 - 0.65 * smoothstep(0.36, 0.45, a);
     float iris = 1.0 - aaStep(0.45, a);
-    float pupil = 1.0 - aaStep(0.225, a);
+    float pupil = 1.0 - aaStep(0.225 + 0.11 * uHurtB.y, a);
     vec3 looking = mix(c, ic, iris);
     looking = mix(looking, vec3(0.012), pupil);
     // Dizzy spiral.
@@ -137,13 +137,16 @@ Skinned shadeCharacter(vec3 base) {
     c = mix(c, xx, ko);
     o.rough = 0.1;
     // Lids slide over the eyeball.
-    float blink = uEyes.x * (1.0 - ko);
+    float blink = max(uEyes.x * (1.0 - ko), swollen * swollen * 0.95);
+    blink = mix(blink, 0.42 + 0.1 * side, uHurtB.y);
     float tilt = uEyes.y * d.x * side * 0.55;
     float top = mix(0.6, -0.36, blink) + tilt;
     float bot = mix(-0.74, -0.38, blink);
     float lid = max(aaStep(top, d.y), 1.0 - aaStep(bot, d.y));
     float lash = max(aaStep(top - 0.075, d.y) * (1.0 - aaStep(top + 0.03, d.y)), 0.0);
-    c = mix(c, uSkin * vec3(0.86, 0.78, 0.76), lid);
+    vec3 lidC = uSkin * vec3(0.86, 0.78, 0.76);
+    lidC = mix(lidC, vec3(0.13, 0.025, 0.075), swollen * 0.72);
+    c = mix(c, lidC, lid);
     c = mix(c, uBrow * 0.35, lash * 0.92);
     o.rough = mix(o.rough, 0.55, max(lid, lash));
     o.color = c;
@@ -157,6 +160,17 @@ Skinned shadeCharacter(vec3 base) {
     // Soft socket shading so the eyes sit in the head.
     vec2 ev = vec2(abs(h.x) - 0.0365, h.y - 0.012);
     c *= 1.0 - 0.28 * exp(-dot(ev, ev) * 1500.0);
+
+    // Black eyes: purple in the socket, angry red around it.
+    float shiner = side > 0.0 ? uHurtA.z : uHurtA.w;
+    if (shiner > 0.01) {
+      float puff = length(ev * vec2(0.86, 1.12)) + (cNoise(h * 70.0) - 0.5) * 0.016;
+      float outer = shiner * smoothstep(0.046, 0.016, puff);
+      float inner = shiner * smoothstep(0.034, 0.014, puff);
+      c = mix(c, c * vec3(0.72, 0.36, 0.44), outer);
+      c = mix(c, c * vec3(0.24, 0.12, 0.34) + vec3(0.012, 0.0, 0.012), inner * 0.92);
+      o.height += outer * 0.0022;
+    }
 
     if (uStyle.y > 0.5) {
       // Mime make-up: diamonds over the eyes, rouge dots.
@@ -192,9 +206,37 @@ Skinned shadeCharacter(vec3 base) {
     float ton = length((m - vec2(0.0, yb - 0.004)) * vec2(0.8, 1.0)) - 0.019 * openV - 0.002;
     cavity = mix(cavity, vec3(0.55, 0.12, 0.13), inside(ton) * step(0.12, openV));
     float teeth = inside(yt - 0.0088 - m.y) * inside(m.y - yt + 0.0012) * inside(abs(m.x) - w * 0.8);
-    cavity = mix(cavity, vec3(0.93, 0.9, 0.84), teeth * smoothstep(0.16, 0.3, openV));
+    float tooth = floor(m.x / 0.0052);
+    float missing = step(cHash(vec3(tooth, 4.7, 1.3)), uHurtB.x * 1.15);
+    float gap = smoothstep(0.36, 0.5, abs(fract(m.x / 0.0052) - 0.5));
+    vec3 enamel = mix(vec3(0.93, 0.9, 0.84), vec3(0.42, 0.05, 0.04), clamp(uHurtA.y * (0.35 + 0.8 * cNoise(vec3(m * 420.0, 2.0))), 0.0, 0.92));
+    enamel *= 1.0 - 0.45 * gap * step(0.001, uHurtA.y);
+    cavity = mix(cavity, enamel, teeth * smoothstep(0.16, 0.3, openV) * (1.0 - missing));
     c = mix(c, cavity, line);
     o.rough = mix(o.rough, 0.3, line);
+
+    // Blood from the nose and mouth finds its own way down the face.
+    float wob = (cNoise(vec3(h.xy * vec2(60.0, 95.0), side * 3.0)) - 0.5);
+    if (uHurtA.x > 0.01) {
+      float len = 0.092 * uHurtA.x * (side > 0.0 ? 1.0 : 0.62);
+      float dy = -0.0365 - h.y;
+      float wide = 0.0026 + 0.0042 * uHurtA.x * smoothstep(0.0, 0.03, dy) + 0.0022 * wob;
+      float cx = 0.0088 + 0.0035 * smoothstep(0.0, 0.05, dy) + wob * 0.007;
+      float stream = smoothstep(wide, wide - 0.0014, abs(abs(h.x) - cx)) * step(0.0, dy) * smoothstep(len, len - 0.004, dy);
+      // Smeared across the upper lip.
+      float lip = uHurtA.x * smoothstep(0.024, 0.008, length(vec2(h.x * 0.72, h.y + 0.05)) + wob * 0.022);
+      faceBlood = max(faceBlood, max(stream, lip * 0.85));
+    }
+    if (uHurtA.y > 0.01) {
+      float rim = uHurtA.y * smoothstep(0.0125, 0.002, dm - 0.004 + wob * 0.011) * (1.0 - line * 0.65);
+      float dy = yb - m.y;
+      float len = 0.052 * uHurtA.y;
+      float run = 0.0;
+      run = max(run, smoothstep(0.0042, 0.0026, abs(m.x - 0.013 + wob * 0.006)) * smoothstep(len, len - 0.005, dy));
+      run = max(run, smoothstep(0.0034, 0.0018, abs(m.x + 0.019 + wob * 0.007)) * smoothstep(len * 0.75, len * 0.75 - 0.005, dy));
+      run = max(run, smoothstep(0.003, 0.0016, abs(m.x - 0.0265 + wob * 0.006)) * smoothstep(len * 0.6, len * 0.6 - 0.005, dy));
+      faceBlood = max(faceBlood, max(rim * 0.92, run * step(0.0, dy)));
+    }
     o.color = c;
   }
 
@@ -314,44 +356,18 @@ Skinned shadeCharacter(vec3 base) {
     o.color *= 1.0 + 0.055 * weave * near + folds * 0.13;
   }
 
-  // ------------------------------------------------------------- splatter
-  float wetness = 0.0;
-  float goo = 0.0;
-  float thick = 0.0;
-  for (int i = 0; i < MAX_STAINS; i++) {
-    if (i >= uStainN) break;
-    vec3 d = vBind - uStain[i].xyz;
-    float r = uStain[i].w;
-    d.y *= d.y < 0.0 ? 0.62 : 1.15;
-    float l = length(d);
-    if (l > r * 1.5) continue;
-    float fi = float(i) * 7.31;
-    float n = cNoise(vBind * 34.0 + fi) * 0.72 + cNoise(vBind * 95.0 + fi) * 0.34;
-    float drip = d.y < 0.0 ? cNoise(vec3(vBind.x * 88.0, 0.5, vBind.z * 88.0 + fi)) * 0.35 : 0.0;
-    float e = r * (0.36 + n * 0.82 + drip) - l;
-    float mm = smoothstep(0.0, max(0.0026, fwidth(e)), e);
-    goo = max(goo, mm);
-    thick = max(thick, smoothstep(0.0, 0.012, e));
-    wetness = max(wetness, mm * uWet[i]);
+  // Out of blood, out of colour.
+  if (part == 1 || part == 4) {
+    float grey = dot(o.color, vec3(0.3, 0.59, 0.11));
+    o.color = mix(o.color, vec3(grey) * vec3(0.9, 0.93, 0.97), uHurtB.z * (1.0 - uStyle.z) * 0.62);
   }
-  // Splatter stays off the eyes: this is paint-ball logic, not injury.
-  if (part == 2) goo = 0.0;
-  if (part == 1) {
-    vec2 ed = vec2(abs(h.x) - 0.0365, h.y - 0.02);
-    goo *= smoothstep(0.03, 0.036, length(ed)) + step(h.z, 0.0);
-    goo = min(goo, 1.0);
-  }
-  if (goo > 0.0) {
-    vec3 gc = uGoo * mix(0.62, 1.0, wetness) * (1.0 - 0.35 * thick);
-    o.color = mix(o.color, gc, goo * 0.95);
-    o.rough = mix(o.rough, mix(0.58, 0.13, wetness), goo);
-    o.metal *= 1.0 - goo;
-    o.height = thick * wetness * 0.0016;
-  }
+  injure(o, part, b, faceBlood, uSkin, uArm, uStyle.z);
   o.color = mix(o.color, vec3(1.0, 0.93, 0.88), uFlash);
   return o;
 }
 `;
+
+const slots = (): Vector4[] => Array.from({ length: MAX_WOUNDS }, () => new Vector4());
 
 /** Draws the badge, logos and back print for a character onto one small texture. */
 function printTexture(look: Look): CanvasTexture {
@@ -440,9 +456,14 @@ export function createCharacterMaterial(
     uFaceA: { value: new Vector4(0, 0, 0, 0.2) },
     uFaceB: { value: new Vector4(1, 0, 0, 0) },
     uTime: { value: 0 },
-    uStain: { value: Array.from({ length: MAX_STAINS }, () => new Vector4()) },
-    uWet: { value: new Float32Array(MAX_STAINS) },
-    uStainN: { value: 0 },
+    uW0: { value: slots() },
+    uW1: { value: slots() },
+    uW2: { value: slots() },
+    uW3: { value: slots() },
+    uWoundN: { value: 0 },
+    uHurtA: { value: new Vector4() },
+    uHurtB: { value: new Vector4() },
+    uReal: { value: 1 },
     uFlash: { value: 0 },
   };
   const all = {
@@ -468,6 +489,8 @@ export function createCharacterMaterial(
     },
     uPrint: { value: printTexture(look) },
     uGoo: splatterColor,
+    uTint: tissue.tint,
+    uAlt: tissue.alt,
   };
 
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
@@ -478,7 +501,7 @@ export function createCharacterMaterial(
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvBind = position; vBindN = normal; vMat = aMat;`,
+        `#include <begin_vertex>\nvBind = position; vBindN = normal; vMat = aMat;\ntransformed += dent(position, normal, aMat.w);`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)

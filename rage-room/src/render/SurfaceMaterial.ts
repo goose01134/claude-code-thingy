@@ -1,4 +1,5 @@
 import { MeshStandardMaterial, ShaderChunk, type Texture, type Vector3, type Vector4 } from 'three';
+import { splatterColor } from '../character/Flesh.ts';
 import { Pat } from './GeoBuilder.ts';
 
 export interface SurfaceOptions {
@@ -14,12 +15,15 @@ attribute vec4 aMat;
 varying vec4 vMat;
 varying vec2 vMetre;
 varying vec3 vWorldP;
+varying vec4 vGore;
 `;
 
 const FRAG = /* glsl */ `
 varying vec4 vMat;
 varying vec2 vMetre;
 varying vec3 vWorldP;
+varying vec4 vGore;
+uniform vec3 uGoo;
 uniform sampler2D uNoise;
 #ifdef HAS_ATLAS
 uniform sampler2D uAtlas;
@@ -208,6 +212,19 @@ Surf surfaceAt(vec3 base) {
     s.grad = -r / max(l, 0.05) * smoothstep(0.55, 0.8, l) * (1.0 - smoothstep(0.8, 1.05, l)) * 2.2 * fadeT;
   }
 #endif
+#ifndef ROOM
+  if (vGore.w > 0.02) {
+    // Been used on somebody. Worst at the end that does the work.
+    vec3 q = vGore.xyz;
+    float n = nz(q.xy * 1.9 + q.z).r * 0.5 + nz(q.zy * 3.1 + q.x * 1.7).r * 0.35 + nz(q.xz * 7.0 + q.y * 2.3).g * 0.3;
+    float reach = vGore.w * (0.62 + 0.55 * smoothstep(-0.05, 0.5, q.y));
+    float m = smoothstep(0.0, 0.035, reach * 0.95 - n + 0.1);
+    s.color = mix(s.color, uGoo * mix(1.15, 0.6, smoothstep(0.0, 0.25, reach - n + 0.1)), m * 0.95);
+    s.rough = mix(s.rough, 0.2, m);
+    s.metal *= 1.0 - m;
+    s.glow *= 1.0 - m;
+  }
+#endif
   s.rough = clamp(s.rough, 0.05, 1.0);
   return s;
 }
@@ -231,6 +248,7 @@ export function createSurfaceMaterial(o: SurfaceOptions): MeshStandardMaterial &
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uNoise = { value: o.noise };
     shader.uniforms.uTime = m.time;
+    shader.uniforms.uGoo = splatterColor;
     if (o.atlas) shader.uniforms.uAtlas = { value: o.atlas };
     if (o.room) {
       shader.uniforms.uFloor = { value: o.room.floorPaint };
@@ -246,10 +264,13 @@ export function createSurfaceMaterial(o: SurfaceOptions): MeshStandardMaterial &
         /* glsl */ `#include <project_vertex>
         #ifdef USE_BATCHING_COLOR
           // Whatever the player is wielding is drawn in front, so it never pokes through a wall.
-          if (vColor.a > 1.5) {
-            gl_Position.z = mix(gl_Position.z, -gl_Position.w, 0.9);
-            vColor.a = 1.0;
-          }
+          float code = getBatchingColor(getIndirectIndex(gl_DrawID)).a;
+          float near = step(1.5, code);
+          if (near > 0.5) gl_Position.z = mix(gl_Position.z, -gl_Position.w, 0.9);
+          vColor.a /= code;
+          vGore = vec4(position, (code - 1.0 - near) / 0.4);
+        #else
+          vGore = vec4(0.0);
         #endif
         vMat = aMat;
         vMetre = uv;

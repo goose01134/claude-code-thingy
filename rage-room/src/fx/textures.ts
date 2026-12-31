@@ -2,8 +2,8 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBA
 import { clamp01, noise1, Rng, smoothstep } from '../core/mathx.ts';
 
 /** Cell indices in the 4x4 mark atlas. */
-export const MARK = { drops: [0, 1, 2, 3, 4, 5], blot: [6, 7], streaks: [8, 9, 10, 11], cracks: [12, 13], scorch: 14, pool: 15 } as const;
-const CELL = 160;
+export const MARK = { drops: [0, 1, 2, 3], shoe: 4, smear: 5, blot: [6, 7], streaks: [8, 9, 10, 11], cracks: [12, 13], scorch: 14, pool: 15 } as const;
+const CELL = 192;
 
 function value2(x: number, y: number, seed: number): number {
   const xi = Math.floor(x);
@@ -33,34 +33,38 @@ export function createMarkAtlas(): DataTexture {
     const balls: [number, number, number, number, number][] = [];
     const streak = cell >= 8 && cell < 12;
     const add = (x: number, y: number, rad: number, sy = 1, w = 1): void => void balls.push([x, y, rad, sy, w]);
-    if (cell < 6) {
-      const core = r.range(0.17, 0.25);
-      add(0, 0, core * 1.5);
-      const arms = r.int(7, 13);
+    if (cell < 4) {
+      // One heavy drop: a round body, a crown of fine spines, and what they flung off.
+      const core = r.range(0.13, 0.19);
+      for (let i = 0; i < 5; i++) add(r.range(-0.3, 0.3) * core, r.range(-0.3, 0.3) * core, core * r.range(1.05, 1.4));
+      const arms = r.int(9, 16);
       for (let i = 0; i < arms; i++) {
         const a = (i / arms) * Math.PI * 2 + r.range(-0.25, 0.25);
-        const len = core * r.range(1.1, 2.9);
-        for (let k = 0; k < 6; k++) {
-          const t = k / 5;
-          add(Math.cos(a) * len * t, Math.sin(a) * len * t, core * (0.72 - 0.5 * t) * r.range(0.8, 1.1));
+        const long = r.chance(0.3);
+        const len = core * (long ? r.range(1.7, 2.5) : r.range(1.05, 1.5));
+        for (let k = 0; k < 7; k++) {
+          const t = k / 6;
+          add(Math.cos(a) * len * t, Math.sin(a) * len * t, core * (0.42 - 0.3 * t) * r.range(0.85, 1.1));
         }
-        if (r.chance(0.75)) add(Math.cos(a) * len * 1.08, Math.sin(a) * len * 1.08, core * r.range(0.28, 0.46));
+        if (long) add(Math.cos(a) * len * 1.05, Math.sin(a) * len * 1.05, core * r.range(0.2, 0.3));
       }
-      for (let i = 0; i < r.int(5, 14); i++) {
+      for (let i = 0; i < r.int(12, 26); i++) {
         const a = r.range(0, 6.283);
-        const d = r.range(0.24, 0.45);
-        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.018, 0.055));
+        const d = r.range(0.22, 0.47);
+        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.009, 0.03) * (1.3 - d));
       }
+    } else if (cell < 6) {
+      // Drawn directly below: a shoe sole and a drag mark.
     } else if (cell < 8) {
       for (let i = 0; i < 12; i++) {
         const a = r.range(0, 6.283);
         const d = r.range(0, 0.17);
         add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.14, 0.26));
       }
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 46; i++) {
         const a = r.range(0, 6.283);
-        const d = r.range(0.28, 0.46);
-        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.016, 0.05));
+        const d = 0.26 + 0.21 * r.next() ** 0.7;
+        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.008, 0.034), r.range(0.8, 1.3));
       }
     } else if (streak) {
       const w = r.range(0.07, 0.11);
@@ -68,10 +72,10 @@ export function createMarkAtlas(): DataTexture {
       for (let i = 0; i < 7; i++) add(r.range(-0.07, 0.07), 0.08 + i * 0.05, w * r.range(0.35, 0.65) * (1 - i * 0.08), 2.4);
       for (let i = 0; i < 6; i++) add(r.range(-0.12, 0.12), r.range(-0.1, 0.45), r.range(0.014, 0.03), 2.2);
     } else if (cell === 15) {
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 18; i++) {
         const a = r.range(0, 6.283);
-        const d = Math.sqrt(r.next()) * 0.24;
-        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.12, 0.24));
+        const d = Math.sqrt(r.next()) * 0.22;
+        add(Math.cos(a) * d, Math.sin(a) * d, r.range(0.16, 0.25));
       }
     }
     const cracks: { a: number; bend: number; len: number; seed: number }[] = [];
@@ -107,6 +111,26 @@ export function createMarkAtlas(): DataTexture {
             if (w > 0) a = Math.max(a, smoothstep(w, w * 0.35, Math.abs(d) * rad));
           }
           h = a;
+        } else if (cell === MARK.shoe) {
+          const ball = 1 - Math.hypot((u - 0.012 - v * 0.03) / 0.15, (v - 0.15) / 0.29);
+          const heel = 1 - Math.hypot(u / 0.118, (v + 0.31) / 0.15);
+          const arch = Math.min(0.09 - Math.abs(u + 0.02), 0.16 - Math.abs(v + 0.12)) * 6;
+          const sole = Math.max(ball, heel, arch * 0.6);
+          // Rubber tread leaves gaps, and no shoe prints evenly.
+          const tread = smoothstep(-0.35, 0.05, Math.sin(v * 118 + Math.abs(u) * (v > -0.16 ? 46 : 0)));
+          const patch = value2(u * 13, v * 13, 21) * 0.6 + value2(u * 34, v * 34, 22) * 0.4;
+          a = smoothstep(0, 0.09, sole) * (0.25 + 0.75 * tread) * smoothstep(0.16, 0.42, patch + (sole < 0.22 ? 0.12 : 0));
+          h = a * 0.4 * patch;
+        } else if (cell === MARK.smear) {
+          const lanes = value2(u * 44, v * 2.2 + 7, 31) * 0.62 + value2(u * 95, v * 4, 32) * 0.38;
+          const side = smoothstep(0.44, 0.24, Math.abs(u) + (value2(v * 5, u * 3, 33) - 0.5) * 0.12);
+          const ends = smoothstep(0.5, 0.12, Math.abs(v) + (value2(u * 9, v * 3, 34) - 0.4) * 0.16);
+          a = clamp01(side * ends * smoothstep(0.24, 0.6, lanes + side * 0.12));
+          h = a * lanes * 0.42;
+        } else if (cell === MARK.pool) {
+          // Surface tension: flat on top, rounded only at the rim.
+          a = smoothstep(0.17, 0.27, f);
+          h = 0.35 + 0.65 * smoothstep(0.2, 0.62, f);
         } else if (cell === MARK.scorch) {
           const s = value2(u * 9, v * 9, 3) * 0.5 + value2(u * 21, v * 21, 5) * 0.3 + value2(u * 50, v * 50, 6) * 0.2;
           a = clamp01(smoothstep(0.49, 0.06, rad + (s - 0.5) * 0.22) * (0.55 + 0.65 * s));
