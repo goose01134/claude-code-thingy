@@ -106,8 +106,9 @@ export class PhysBody {
     this.wake();
   }
 
-  addForce(f: Vector3): void {
-    this.body.AddForce(this.world.v(f));
+  addForce(f: Vector3, at?: Vector3): void {
+    if (at) this.body.AddForce(this.world.v(f), this.world.r(at));
+    else this.body.AddForce(this.world.v(f));
   }
 
   addTorque(t: Vector3): void {

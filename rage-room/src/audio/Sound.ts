@@ -55,6 +55,7 @@ export class Sound {
   private ambienceOn = false;
   private clank = 8;
   private charge: { o: OscillatorNode; g: GainNode } | null = null;
+  private gas: { s: AudioBufferSourceNode; g: GainNode } | null = null;
 
   constructor(settings: Settings) {
     this.settings = settings;
@@ -393,6 +394,32 @@ export class Sound {
     }
     this.charge.o.frequency.setTargetAtTime(70 + 95 * level, c.currentTime, 0.03);
     this.charge.g.gain.setTargetAtTime(0.05 * level, c.currentTime, 0.04);
+  }
+
+  /** Rushing gas, for as long as it is asked for every frame. */
+  hiss(level: number): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    if (!this.gas) {
+      if (level <= 0) return;
+      const s = c.createBufferSource();
+      s.buffer = this.noise;
+      s.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 3400;
+      f.Q.value = 0.6;
+      const g = c.createGain();
+      g.gain.value = 0;
+      s.connect(f).connect(g).connect(this.bus.effects);
+      s.start();
+      this.gas = { s, g };
+    }
+    this.gas.g.gain.setTargetAtTime(level * 0.22, c.currentTime, level > 0 ? 0.02 : 0.05);
+    if (level <= 0) {
+      this.gas.s.stop(c.currentTime + 0.35);
+      this.gas = null;
+    }
   }
 
   ui(kind: UiSound): void {

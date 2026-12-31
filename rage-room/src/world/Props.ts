@@ -124,12 +124,14 @@ export class PropSystem {
   readonly glass: MeshStandardMaterial & { time: { value: number } };
   readonly atlas: Atlas;
   private readonly world: PhysicsWorld;
-  private solid!: BatchedMesh;
-  private clear!: BatchedMesh;
+  solid!: BatchedMesh;
+  clear!: BatchedMesh;
   private readonly loose: Prop[] = [];
   private readonly struck = new Set<Prop>();
   maxLoose = 260;
   onBreak: (b: BreakInfo) => void = () => {};
+  /** Somebody hit this on purpose. */
+  onStruck: (p: Prop, impulse: number, dir: Vector3) => void = () => {};
   /** Explosives route here instead of simply falling apart. */
   onBoom: (p: Prop, at: Vector3) => void = () => {};
 
@@ -431,6 +433,7 @@ export class PropSystem {
   /** Deliberate damage from a fist, a bat or an explosion. */
   strike(p: Prop, at: Vector3, dir: Vector3, impulse: number): void {
     this.unhook(p);
+    if (!p.removed) this.onStruck(p, impulse, dir);
     if (p.removed || !p.def || p.def.tough === undefined || impulse <= p.blow) return;
     p.blow = impulse;
     p.blowAt.copy(at);

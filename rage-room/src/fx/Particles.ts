@@ -6,6 +6,7 @@ import {
   Color,
   CustomBlending,
   DoubleSide,
+  FrontSide,
   DynamicDrawUsage,
   IcosahedronGeometry,
   InstancedBufferAttribute,
@@ -516,7 +517,7 @@ export class Bits {
       }
       g.computeVertexNormals();
     }
-    const m = new MeshStandardMaterial({ roughness: 0.75, side: kind === 'sheet' ? DoubleSide : undefined });
+    const m = new MeshStandardMaterial({ roughness: 0.75, side: kind === 'sheet' ? DoubleSide : FrontSide });
     this.mesh = new InstancedMesh(g, m, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;

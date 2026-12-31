@@ -164,9 +164,10 @@ export function dressHall(props: PropSystem): void {
 
   // ---------------------------------------------------------------- mezzanine
   const y = MEZZ.y;
-  put('piano', 0.0, y, -5.95, 0);
-  put('stool', -0.2, y, -5.35, 0.3);
-  put('safe', 2.35, y, -5.2, -0.2);
+  // Clear of the incident board, but one good shove from the gap in the railing.
+  put('piano', 2.3, y, -5.95, 0);
+  put('stool', 2.1, y, -5.35, 0.3);
+  put('safe', 0.75, y, -5.05, -0.2);
   put('toilet', -9.2, y, -6.9, 0.35);
   put('plant', -8.4, y, -7.05, 2);
   put('yoga', -7.3, y, -6.4, 0);
@@ -174,8 +175,8 @@ export function dressHall(props: PropSystem): void {
   put('crate', 4.9, y, -4.98, 0.15);
   put('cartonM', 4.12, y, -5.0, -0.2);
   for (let i = 0; i < 3; i++) put('block', 3.4 + i * 0.44, y, -7.2, jig(0.05));
-  put('melon', -1.0, y, -4.75, 0);
-  put('melon', -2.0, y, -5.0, 0);
+  put('melon', -0.75, y, -4.75, 0);
+  put('melon', -1.7, y, -5.0, 0);
   put('bowling', -2.6, y, -5.2, 0);
   put('tyre', -3.6, y, -5.4, 0);
   put('tv', -4.6, y, -7.1, 0.1);

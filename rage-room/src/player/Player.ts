@@ -83,6 +83,8 @@ export class Player implements BodyOwner {
   private readonly push = new Vector3();
   readonly start = new Vector3();
   startYaw = 0;
+  /** Continuous acceleration for the next step, e.g. from a fire extinguisher. */
+  readonly thrust = new Vector3();
 
   constructor(world: PhysicsWorld, settings: Settings, start: Vector3, yaw: number, hooks: PlayerHooks) {
     this.world = world;
@@ -278,7 +280,11 @@ export class Player implements BodyOwner {
       this.hooks.jump();
     }
     this.grounded = onGround && this.sinceJump > 0.05;
-    vy += w.gravity.y * dt;
+    vy += (w.gravity.y + this.thrust.y) * dt;
+    this.vel.x += this.thrust.x * dt * (onGround ? 0.35 : 1);
+    this.vel.z += this.thrust.z * dt * (onGround ? 0.35 : 1);
+    if (onGround && this.thrust.y > -w.gravity.y) this.sinceJump = 0;
+    this.thrust.set(0, 0, 0);
     if (this.push.lengthSq() > 0) {
       this.vel.x += this.push.x;
       this.vel.z += this.push.z;

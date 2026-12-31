@@ -232,6 +232,11 @@ export class Hands {
     return p.frozen && !p.hung && !this.creative;
   }
 
+  /** Light enough to pick up, as opposed to drag. */
+  canLift(p: Prop): boolean {
+    return !this.fixed(p) && !this.tooHeavy(p);
+  }
+
   private tooHeavy(p: Prop): boolean {
     return p.body.mass > CARRY_MAX && !this.creative;
   }
@@ -261,9 +266,8 @@ export class Hands {
     this.runKick(dt);
 
     if (input.pressed('interact')) this.interact();
-    const wheel = input.takeWheel();
-
     const held = this.hold;
+    const wheel = held ? input.takeWheel() : 0;
     if (!held) {
       if (this.gadget) this.gadget.update(dt, input, true);
       else {
@@ -310,7 +314,7 @@ export class Hands {
     }
     const p = f.prop;
     if (!p) return;
-    if (p.def?.use === 'radio' || p.def?.use === 'print') {
+    if (p.def?.use === 'radio' || p.def?.use === 'print' || p.def?.use === 'vend') {
       this.pokeTime = 0;
       this.pokeAt.copy(f.point);
       this.hooks.use(p);
@@ -1006,6 +1010,7 @@ export class Hands {
     if (this.noGrab) return out;
     if (p.def?.use === 'radio') add('interact', 'Switch on or off');
     else if (p.def?.use === 'print') add('interact', 'Print something');
+    else if (p.def?.use === 'vend') add('interact', 'Buy a drink');
     else if (this.tooHeavy(p)) add('interact', 'Drag');
     else add('interact', 'Pick up');
     if (!this.gadget) add('secondary', 'Grab');

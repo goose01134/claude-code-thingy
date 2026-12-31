@@ -88,6 +88,10 @@ function chains(): Chain[] {
 
 const CHAINS = chains();
 const FOREARM = 16;
+const ELBOW = 17;
+/** Sleeve lengths, wrist to elbow and elbow to shoulder. */
+export const FORE = 0.28;
+export const UPPER = 0.3;
 
 function sculpt(): Prim[] {
   const p: Prim[] = [
@@ -129,10 +133,15 @@ function sleeve(pos: number[], nrm: number[], idx: number[], part: number[]): vo
     [0.13, 0.05, 1],
     [0.165, 0.0505, 1],
     [0.2, 0.0545, 1],
-    [0.24, 0.056, 1],
-    [0.29, 0.0605, 1],
-    [0.35, 0.064, 1],
-    [0.42, 0.068, 1],
+    [0.23, 0.0565, 1],
+    [0.255, 0.0595, 1],
+    [0.28, 0.062, 1],
+    [0.305, 0.064, 1],
+    [0.335, 0.0655, 1],
+    [0.38, 0.068, 1],
+    [0.44, 0.072, 1],
+    [0.51, 0.077, 1],
+    [FORE + UPPER, 0.083, 1],
   ];
   const at = (z: number, r: number, wrinkle: number, a: number): Vector3 => {
     const w = 1 + wrinkle * (0.028 * Math.sin(z * 105 + Math.sin(a * 2 + 1) * 1.6) + 0.02 * Math.sin(a * 5 + z * 40));
@@ -188,8 +197,11 @@ function geometry(voxel: number): BufferGeometry {
   for (let i = 0; i < n; i++) {
     v.set(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!);
     if (part[i]) {
+      const f = smoothstep(FORE - 0.055, FORE + 0.055, v.z);
       si[i * 4] = FOREARM;
-      sw[i * 4] = 1;
+      si[i * 4 + 1] = ELBOW;
+      sw[i * 4] = 1 - f;
+      sw[i * 4 + 1] = f;
       continue;
     }
     if (v.z > -0.018) {
@@ -344,23 +356,21 @@ export interface HandPose {
   thumb: number;
   oppose: number;
   spread: number;
-  /** Wrist bend: up/down and side to side, radians. */
-  wrist: [number, number];
 }
 
 export const HAND = {
-  relaxed: { curl: [0.24, 0.3, 0.36, 0.42], thumb: 0.2, oppose: 0.15, spread: 0, wrist: [-0.1, 0] },
-  open: { curl: [0.02, 0, 0.02, 0.06], thumb: 0, oppose: -0.1, spread: 1, wrist: [0.35, 0] },
-  fist: { curl: [0.98, 1, 1, 1], thumb: 0.75, oppose: 1, spread: -0.6, wrist: [0, 0] },
-  grip: { curl: [0.72, 0.76, 0.78, 0.8], thumb: 0.62, oppose: 0.85, spread: -0.3, wrist: [0.12, -0.2] },
-  cup: { curl: [0.36, 0.38, 0.4, 0.42], thumb: 0.25, oppose: 0.45, spread: 0.4, wrist: [0.3, 0] },
-  pinch: { curl: [0.62, 0.68, 0.72, 0.76], thumb: 0.45, oppose: 0.8, spread: 0, wrist: [0, 0] },
-  point: { curl: [0, 0.95, 1, 1], thumb: 0.7, oppose: 1, spread: -0.4, wrist: [0, 0] },
-  claw: { curl: [0.42, 0.42, 0.44, 0.48], thumb: 0.35, oppose: 0.4, spread: 0.9, wrist: [0.25, 0] },
+  relaxed: { curl: [0.24, 0.3, 0.36, 0.42], thumb: 0.2, oppose: 0.15, spread: 0 },
+  open: { curl: [0.02, 0, 0.02, 0.06], thumb: 0, oppose: -0.1, spread: 1 },
+  fist: { curl: [0.98, 1, 1, 1], thumb: 0.75, oppose: 1, spread: -0.6 },
+  grip: { curl: [0.72, 0.76, 0.78, 0.8], thumb: 0.62, oppose: 0.85, spread: -0.3 },
+  cup: { curl: [0.36, 0.38, 0.4, 0.42], thumb: 0.25, oppose: 0.45, spread: 0.4 },
+  pinch: { curl: [0.62, 0.68, 0.72, 0.76], thumb: 0.45, oppose: 0.8, spread: 0 },
+  point: { curl: [0, 0.95, 1, 1], thumb: 0.7, oppose: 1, spread: -0.4 },
+  claw: { curl: [0.42, 0.42, 0.44, 0.48], thumb: 0.35, oppose: 0.4, spread: 0.9 },
 } satisfies Record<string, HandPose>;
 export type HandPoseName = keyof typeof HAND;
 
-const clonePose = (p: HandPose): HandPose => ({ ...p, curl: [...p.curl], wrist: [...p.wrist] });
+const clonePose = (p: HandPose): HandPose => ({ ...p, curl: [...p.curl] });
 
 /** One gloved hand with a wrist, fingers and forearm. */
 export class HandRig {
@@ -391,9 +401,12 @@ export class HandRig {
         this.bones.push(b);
       }
     }
+    // The sleeve hangs off the palm directly, so either half can stretch on its own.
     const arm = new Bone();
-    palm.add(arm);
-    this.bones.push(arm);
+    const elbow = new Bone();
+    elbow.position.z = FORE;
+    palm.add(arm, elbow);
+    this.bones.push(arm, elbow);
     this.mesh = new SkinnedMesh(geometry(voxel), material);
     this.mesh.add(palm);
     this.mesh.updateMatrixWorld(true);
@@ -407,7 +420,6 @@ export class HandRig {
 
   aim(pose: HandPose): void {
     this.goal.curl = [...pose.curl];
-    this.goal.wrist = [...pose.wrist];
     this.goal.thumb = pose.thumb;
     this.goal.oppose = pose.oppose;
     this.goal.spread = pose.spread;
@@ -422,8 +434,6 @@ export class HandRig {
     p.thumb = lerp(p.thumb, g.thumb, k);
     p.oppose = lerp(p.oppose, g.oppose, k);
     p.spread = lerp(p.spread, g.spread, k);
-    p.wrist[0] = lerp(p.wrist[0], g.wrist[0], k);
-    p.wrist[1] = lerp(p.wrist[1], g.wrist[1], k);
     for (let f = 0; f < 4; f++) {
       const c = p.curl[f]!;
       const b = 1 + f * 3;
@@ -438,7 +448,27 @@ export class HandRig {
     this.bones[13]!.quaternion.multiply(_q.setFromAxisAngle(_x, -t * 0.35));
     this.bend(14, -t * 0.85, 0);
     this.bend(15, -t * 1.05, 0);
-    this.bones[FOREARM]!.quaternion.setFromAxisAngle(_x, p.wrist[0]).multiply(_q.setFromAxisAngle(_y, p.wrist[1]));
+  }
+
+  /** Runs the sleeve from the wrist through the elbow to the shoulder, both given in root space. */
+  reach(elbow: Vector3, shoulder: Vector3): void {
+    const g = this.group;
+    _q.copy(g.quaternion).invert();
+    for (const v of [elbow, shoulder]) {
+      v.sub(g.position).applyQuaternion(_q);
+      v.x *= g.scale.x;
+    }
+    const fore = this.bones[FOREARM]!;
+    const upper = this.bones[ELBOW]!;
+    const len = elbow.length();
+    _f.copy(elbow).divideScalar(len);
+    fore.quaternion.setFromUnitVectors(_z, _f);
+    fore.scale.z = len / FORE;
+    _s.copy(shoulder).sub(elbow);
+    const rest = _s.length();
+    upper.position.copy(elbow);
+    upper.quaternion.setFromUnitVectors(_f, _s.divideScalar(rest)).multiply(fore.quaternion);
+    upper.scale.z = rest / UPPER;
   }
 
   private bend(bone: number, x: number, y: number): void {
@@ -451,6 +481,8 @@ export class HandRig {
 
 const _q = new Quaternion();
 const _q2 = new Quaternion();
+const _f = new Vector3();
+const _s = new Vector3();
 const _x = new Vector3(1, 0, 0);
 const _y = new Vector3(0, 1, 0);
 const _z = new Vector3(0, 0, 1);

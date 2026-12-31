@@ -107,7 +107,9 @@ export class Combat {
     }
     this.fx.impact(b.body.surface, b.at, b.normal, power);
     this.sound.impact(b.body.surface, b.at, 0.3 + power * 0.7, 200, b.with);
-    if (b.body.owner?.kind === 'lamp') {
+    if (b.body.owner?.kind === 'balloon') {
+      (b.body.owner as unknown as { struck(): void }).struck();
+    } else if (b.body.owner?.kind === 'lamp') {
       b.body.impulse(_v.copy(b.dir).multiplyScalar(Math.min(b.impulse, 170)), b.at);
       this.lampHit(b.body.owner as Lamp, b.impulse, b.byPlayer);
     } else if (b.source === 'melee' && power > 0.4) this.fx.scar(b.at, b.normal, 0.05 + power * 0.08);
@@ -124,6 +126,11 @@ export class Combat {
       if (severity > 0.1) who.stain(bone, at, 0.03 + 0.045 * p);
     }
     this.fx.hitFlash(at, clamp01(0.35 + p * 0.5));
+  }
+
+  /** Pushes something that is neither a prop nor a person, such as a hanging lamp. */
+  nudge(b: PhysBody, dir: Vector3, impulse: number): void {
+    if (b.owner?.kind === 'lamp') this.lampHit(b.owner as Lamp, impulse, true);
   }
 
   private lampHit(l: Lamp, impulse: number, byPlayer: boolean): void {

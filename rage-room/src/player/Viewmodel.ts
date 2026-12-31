@@ -2,7 +2,7 @@ import { Color, CylinderGeometry, BufferAttribute, Euler, Group, Mesh, type Obje
 import { clamp, clamp01, damp, lerp, quatFromBasis, smooth, smoothstep } from '../core/mathx.ts';
 import type { WeaponSpec } from '../world/kit.ts';
 import type { Prop } from '../world/Props.ts';
-import { createBoot, createBootMaterial, createGloveMaterial, HAND, type HandPose, HandRig } from './HandMesh.ts';
+import { createBoot, createBootMaterial, createGloveMaterial, FORE, HAND, type HandPose, HandRig, UPPER } from './HandMesh.ts';
 import { type Attack, type Hands, PALM } from './Hands.ts';
 import type { Player } from './Player.ts';
 
@@ -15,8 +15,8 @@ interface Key {
   f: V3;
 }
 
-const READY: Key = { g: [0.27, -0.27, -0.47], h: [0.2, 0.85, -0.42], f: [-1, 0, 0] };
-const READY_TWO: Key = { g: [0.23, -0.29, -0.42], h: [0.36, 0.8, -0.42], f: [-1, 0, 0] };
+const READY: Key = { g: [0.29, -0.215, -0.5], h: [0.16, 0.85, -0.46], f: [-1, 0, 0] };
+const READY_TWO: Key = { g: [0.25, -0.17, -0.48], h: [0.34, 0.8, -0.46], f: [-1, 0, 0] };
 const SLASH: [Key, Key, Key] = [
   { g: [0.36, -0.1, -0.32], h: [0.66, 0.6, 0.36], f: [-0.45, 0, -0.85] },
   { g: [0.1, -0.2, -0.56], h: [-0.02, 0.17, -0.98], f: [-1, 0, 0] },
@@ -28,7 +28,7 @@ const BACKHAND: [Key, Key, Key] = [
   { g: [0.4, -0.27, -0.42], h: [0.92, -0.05, -0.28], f: [-0.2, 0, -1] },
 ];
 const SMASH: [Key, Key, Key] = [
-  { g: [0.14, 0.08, -0.32], h: [0.14, 0.74, 0.6], f: [0, 0.6, -0.74] },
+  { g: [0.25, 0.13, -0.33], h: [-0.1, 0.74, 0.6], f: [0, 0.6, -0.74] },
   { g: [0.05, -0.15, -0.58], h: [0, 0.03, -1], f: [0, -1, 0] },
   { g: [0.03, -0.42, -0.48], h: [0, -0.74, -0.66], f: [0, -0.66, 0.74] },
 ];
@@ -170,9 +170,27 @@ export class Viewmodel {
       arm.rig.group.position.copy(arm.p);
       arm.rig.group.quaternion.copy(arm.q);
       arm.rig.update(dt, 22);
+      this.reach(arm);
     }
     this.thrust = damp(this.thrust, 0, 9, dt);
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Shoulder to wrist with the elbow hanging down and out. Long reaches stretch, out of sight. */
+  private reach(arm: Arm): void {
+    const m = arm.left ? -1 : 1;
+    const shoulder = _a.set(m * 0.2, -0.31, 0.12);
+    _d.copy(arm.p).sub(shoulder);
+    const dist = Math.max(0.05, _d.length());
+    _d.divideScalar(dist);
+    const k = Math.max(1, dist / ((FORE + UPPER) * 0.985));
+    const u = UPPER * k;
+    const f = FORE * k;
+    const along = clamp((dist * dist + u * u - f * f) / (2 * dist), -u, u);
+    const pole = _u.set(m * 0.6, -1, 0.1);
+    pole.addScaledVector(_d, -pole.dot(_d)).normalize();
+    const elbow = _b.copy(shoulder).addScaledVector(_d, along).addScaledVector(pole, Math.sqrt(Math.max(0, u * u - along * along)));
+    arm.rig.reach(elbow, shoulder);
   }
 
   // --------------------------------------------------------------------- poses
@@ -388,13 +406,16 @@ export class Viewmodel {
         arm.to(_p, _q, HAND.open, rate, dt);
         continue;
       }
+      // Palms on the sides at the near edge, thumbs over the front, high enough to be seen.
       _p.copy(_a)
-        .addScaledVector(_x.v, m * (_x.h + 0.024))
-        .addScaledVector(_y.v, -Math.min(_y.h * 0.35, 0.12))
-        .addScaledVector(_z.v, Math.min(_z.h * 0.45, 0.16));
-      _d.copy(_z.v).negate().addScaledVector(_y.v, 0.12);
-      aim(_q, _d, _c.copy(_x.v).multiplyScalar(m));
-      _p.add(_u.set(0, 0, 0.082).applyQuaternion(_q));
+        .addScaledVector(_x.v, m * (_x.h + 0.02))
+        .addScaledVector(_z.v, _z.h - 0.015)
+        .addScaledVector(_y.v, -Math.min(_y.h * 0.35, 0.12));
+      const low = _p.z * 0.46 - _p.y;
+      if (low > 0) _p.addScaledVector(_y.v, Math.min(low, _y.h * 1.2));
+      _d.copy(_z.v).negate().addScaledVector(_y.v, 0.3);
+      aim(_q, _d, _c.copy(_x.v).multiplyScalar(m).addScaledVector(_z.v, 0.12));
+      _p.add(_u.set(0, 0, 0.075).applyQuaternion(_q));
       arm.to(_p, _q, HAND.claw, rate, dt);
     }
   }

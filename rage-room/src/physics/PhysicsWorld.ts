@@ -543,6 +543,11 @@ export class PhysicsWorld {
     };
   }
 
+  /** Shortens or lengthens an existing rope. */
+  setRopeLength(j: { c: Jolt.TwoBodyConstraint; alive: boolean }, max: number): void {
+    if (j.alive) J.castObject(j.c, J.DistanceConstraint).SetDistance(0, max);
+  }
+
   optimize(): void {
     this.system.OptimizeBroadPhase();
   }

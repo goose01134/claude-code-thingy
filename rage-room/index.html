@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rage Room</title>
+    <meta name="claude:search" content="Rage Room, a first-person physics sandbox that runs in the browser. Throw, punch and launch ragdoll office workers around a corporate rage management hall, smash furniture, and play sandbox, challenge or creative mode." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #12201d; overflow: hidden; overscroll-behavior: none; }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+      #ui { position: fixed; inset: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
