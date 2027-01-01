@@ -145,7 +145,7 @@ function grab(){
   burst(coin.x,coin.y,GOLD,8); ring(coin.x,coin.y,GOLD,26); note(10+run.coins%5,.25,.3); note(12+run.coins%5,.2,.4,.07); buzz(8);
   rec=[]; recU=0; mark(); placeCoin(); run.alive=Math.max(run.alive,gs.length); check(); hud();
 }
-const life=()=>tut?3.2:TRAIL;
+const life=()=>!tut?TRAIL:tut.i===2?9:5;              // learners get time to draw slowly
 function inside(p,x,y){let c=false; for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i].y>y)!==(p[j].y>y)&&x<(p[j].x-p[i].x)*(y-p[i].y)/(p[j].y-p[i].y)+p[i].x)c=!c; return c}
 const side=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 function lasso(){                                      // did the newest bit of trail close a loop?
@@ -188,7 +188,7 @@ const STEPS=[
   ['This is you',mouse?'Move the mouse to move.\nGo get the yellow dot.':'Drag anywhere to move.\nGo get the yellow dot.'],
   ['This is past you','It walks the path you just took, forever.\nTouch it and you lose.','Got it'],
   ['Circle it to erase it','Draw a line all the way around past you.\nDon’t bump into it.'],
-  ['Circle all 3 at once','One at a time is 1 point each.\nAll 3 together is 9 points.'],
+  ['Circle all 3 at once','That’s 9 points instead of 3.\nBe quick, your line fades.'],
   mouse?['Need a break?','Move the mouse off the game\nand time stops.','Play']:['Let go and time stops','Touch: everything moves.\nLift your thumb: everything waits.','Play']];
 const center=()=>({x:W/2,y:H*.37}), away=()=>{coin={x:-999,y:-999,t:0}};
 function panel(){
@@ -373,11 +373,17 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{const k=key(e); if(k){keys.delete(k); you.tx=you.x; you.ty=you.y}});
 const halt=()=>{keys.clear(); held=hover=false; pid=null; save()};
 addEventListener('blur',halt); addEventListener('pagehide',halt); document.addEventListener('visibilitychange',()=>document.hidden?halt():wake());
-$('snd').onclick=()=>{me.muted=!me.muted; audio(); if(!me.muted)setTimeout(()=>note(10),60); save(); hud()};
-$('help').onclick=()=>{audio(); teach()};
-$('skip').onclick=()=>{audio(); finish()};
-$('nxt').onclick=()=>{audio(); tut&&tut.i<STEPS.length-1?go(tut.i+1):finish()};
-$('hat').onclick=()=>{if(!me.dare)toast('Do the dare to win a hat'); else{me.hat=(me.hat+1)%(me.dare+1); toast(me.hat?DARES[me.hat-1][1]:'No hat'); save(); hud()} wake()};
+press('snd',()=>{me.muted=!me.muted; audio(); if(!me.muted)setTimeout(()=>note(10),60); save(); hud()});
+function press(id,fn){
+  const b=$(id); let done=-1e9;
+  b.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return; const q=b.getBoundingClientRect();
+    if(e.clientX>=q.left&&e.clientX<=q.right&&e.clientY>=q.top&&e.clientY<=q.bottom){done=performance.now(); fn()}});
+  b.addEventListener('click',()=>{if(performance.now()-done>700)fn()});   // mouse and keyboard; skips the echo of a touch
+}
+press('help',()=>{audio(); teach()});
+press('skip',()=>{audio(); finish()});
+press('nxt',()=>{if(!tut)return; audio(); tut.i<STEPS.length-1?go(tut.i+1):finish()});
+press('hat',()=>{if(!me.dare)toast('Do the dare to win a hat'); else{me.hat=(me.hat+1)%(me.dare+1); toast(me.hat?DARES[me.hat-1][1]:'No hat'); save(); hud()} wake()});
 
 /* ---- start ---- */
 function start(hot){
